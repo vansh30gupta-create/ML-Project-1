@@ -1,0 +1,27 @@
+name: SilentSpeak CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lint-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Lint with flake8
+        run: flake8 silentspeak scripts tests main.py
+      - name: Verify Privacy Compliance
+        run: python scripts/verify_privacy.py
+      - name: Run pytest
+        run: pytest

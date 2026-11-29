@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+
+# Artifacts & local runtime data
+data/silentspeak.db
+data/raw/
+data/processed/
+artifacts/models/*.pt
+artifacts/models/*.onnx
+artifacts/models/*.onnx.data
+artifacts/models/*.npz
+artifacts/models/.*.staging.json
+artifacts/plots/*.png
+artifacts/metrics/*.json
+artifacts/metrics/*.txt
+
+# Testing & IDE
+.pytest_cache/
+.coverage
+htmlcov/
+.vscode/
+.idea/
+build/
+dist/
+*.spec

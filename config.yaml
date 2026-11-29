@@ -1,0 +1,63 @@
+# SilentSpeak Configuration (Section 10.3)
+app:
+  name: "SilentSpeak"
+  version: "1.1.0"
+  default_domain: "General"   # General | Hospital | Bank
+  default_language: "en"      # en | hi
+  default_mode: "Hybrid"      # Words | Alphabet | Hybrid
+  admin_pin: "1234"
+  enable_hindi_flag: true
+  enable_metrics_panel: true
+  enable_logging: false       # Privacy by design: off by default (Section 14.1)
+  log_retention_days: 30
+
+camera:
+  index: 0
+  width: 640
+  height: 480
+  fps: 30
+  flip_horizontal: true
+  watchdog_timeout_sec: 3.0
+
+landmarks:
+  sequence_length: 30
+  raw_feature_dim: 153
+  engineered_feature_dim: 454
+  use_face_subset: true
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+
+inference:
+  model_path: "artifacts/models/silentspeak.onnx"
+  classes_path: "artifacts/models/classes.json"
+  alphabet_model_path: "artifacts/models/silentspeak_alphabet.onnx"
+  alphabet_classes_path: "artifacts/models/alphabet_classes.json"
+  lip_model_path: "artifacts/models/silentspeak_lipcue.onnx"
+  lip_classes_path: "artifacts/models/lipcue_classes.json"
+  prebuilt_gesture_model_path: "artifacts/mediapipe_models/gesture_recognizer.task"
+  confidence_threshold: 0.55
+  margin_threshold: 0.08
+  smoothing_window: 7
+  majority_min_votes: 4
+  cooldown_frames: 15
+  pause_speak_sec: 1.5
+  frame_skip: 1               # 1 = process every frame; 2 = process every 2nd frame
+
+tts:
+  enabled: true
+  rate: 165                   # Words per minute (100 - 250)
+  volume: 0.95                # 0.0 - 1.0
+
+alerts:
+  low_fps_threshold: 15.0
+  low_fps_duration_sec: 10.0
+  high_latency_ms: 400.0
+  low_confidence_mean: 0.60
+  low_confidence_window: 20
+
+paths:
+  vocabulary_path: "data/vocabulary.json"
+  database_path: "data/silentspeak.db"
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
+  artifacts_dir: "artifacts"
