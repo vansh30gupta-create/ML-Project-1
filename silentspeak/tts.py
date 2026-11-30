@@ -1,13 +1,14 @@
 """Non-blocking offline Text-to-Speech engine (Windows SAPI5 + pyttsx3 fallback)."""
 
 import logging
+import os
 import queue
 import sys
 import threading
 import time
 from typing import Optional
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__) 
 
 
 class OfflineTTS:
@@ -24,6 +25,11 @@ class OfflineTTS:
         self._last_text: str = ""
         self._last_enqueue_time: float = 0.0
         self.dedup_window_sec: float = 2.5
+        self._headless = bool(
+            os.environ.get("CI")
+            or os.environ.get("GITHUB_ACTIONS")
+            or os.environ.get("OFFLINETTS_TEST_MODE")
+        )
         self._thread = threading.Thread(target=self._worker, daemon=True)
         self._thread.start()
 
@@ -100,6 +106,8 @@ class OfflineTTS:
             pass
 
     def _init_backend(self) -> tuple[str, object | None]:
+        if self._headless:
+            return "headless", None
         if sys.platform == "win32":
             try:
                 import win32com.client
@@ -116,6 +124,8 @@ class OfflineTTS:
             return "none", None
 
     def _speak_once(self, backend: str, engine: object, text: str) -> None:
+        if backend == "headless":
+            return
         if backend == "sapi":
             self._select_sapi_voice(engine, self._language)
             engine.Rate = self._wpm_to_sapi_rate(self._rate)
@@ -130,7 +140,7 @@ class OfflineTTS:
 
     def _worker(self) -> None:
         coinit = False
-        if sys.platform == "win32":
+        if sys.platform == "win32" and not self._headless:
             try:
                 import pythoncom
 
@@ -150,7 +160,7 @@ class OfflineTTS:
 
                 if text is None:
                     break
-                if engine is None or not self.enabled:
+                if not self.enabled:
                     continue
 
                 try:
