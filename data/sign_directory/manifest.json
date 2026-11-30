@@ -1,0 +1,526 @@
+{
+  "version": "1.0",
+  "categories": [
+    "All",
+    "Greetings",
+    "Bank",
+    "Hospital",
+    "Court",
+    "Places & Daily",
+    "A-Z"
+  ],
+  "entries": [
+    {
+      "word": "Hello",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/hello.mp4",
+      "instruction": "Raise right hand near forehead with palm open and wave gently outward.",
+      "related": ["Good Morning", "How are you", "Pleased", "Thank you"]
+    },
+    {
+      "word": "How are you",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank"],
+      "media": "media/how_are_you.mp4",
+      "instruction": "Touch chest lightly with open fingers, then extend both hands palm-up.",
+      "related": ["Hello", "Alright", "Good Morning", "Pleased"]
+    },
+    {
+      "word": "Alright",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/alright.mp4",
+      "instruction": "Close hand with thumb raised upright and give a steady small nod.",
+      "related": ["How are you", "Thank you", "Pleased"]
+    },
+    {
+      "word": "Good Morning",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/good_morning.mp4",
+      "instruction": "Place flat hand near chin moving forward, then raise open palm upward like sunrise.",
+      "related": ["Hello", "Good afternoon", "Good evening"]
+    },
+    {
+      "word": "Good afternoon",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/good_afternoon.mp4",
+      "instruction": "Sign Good outward from chin, then arc open hand from above head toward shoulder.",
+      "related": ["Good Morning", "Good evening", "Hello"]
+    },
+    {
+      "word": "Good evening",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank"],
+      "media": "media/good_evening.mp4",
+      "instruction": "Move flat hand forward from chin, then lower curved hand gently at wrist level.",
+      "related": ["Good afternoon", "Good night", "Hello"]
+    },
+    {
+      "word": "Good night",
+      "category": "Greetings",
+      "situations": ["General"],
+      "media": "media/good_night.mp4",
+      "instruction": "Move flat hand from chin outward, then rest curved palm gently over opposite wrist.",
+      "related": ["Good evening", "Bye", "Thank you"]
+    },
+    {
+      "word": "Thank you",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/thank_you.mp4",
+      "instruction": "Touch fingertips lightly to chin and extend flat hand smoothly forward.",
+      "related": ["Hello", "Pleased", "Alright", "Bye"]
+    },
+    {
+      "word": "Pleased",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank"],
+      "media": "media/pleased.mp4",
+      "instruction": "Circle flat open palm gently over center of chest with an open expression.",
+      "related": ["Hello", "Thank you", "How are you"]
+    },
+    {
+      "word": "Bye",
+      "category": "Greetings",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/bye.mp4",
+      "instruction": "Hold right palm open facing forward and wave fingers softly side to side.",
+      "related": ["Hello", "Thank you", "Good night"]
+    },
+    {
+      "word": "Hospital",
+      "category": "Hospital",
+      "situations": ["Hospital", "General"],
+      "media": "media/hospital.mp4",
+      "instruction": "Trace a small cross sign on upper left arm using two extended fingers.",
+      "related": ["Hello", "Alright", "Thank you", "Office"]
+    },
+    {
+      "word": "Bank",
+      "category": "Bank",
+      "situations": ["Bank", "General"],
+      "media": "media/bank.mp4",
+      "instruction": "Sign money with thumb brushing index fingertip, then show roof or counter shape.",
+      "related": ["Office", "India", "Location", "Thank you"]
+    },
+    {
+      "word": "Court",
+      "category": "Court",
+      "situations": ["Court", "General"],
+      "media": "media/court.mp4",
+      "instruction": "Hold both hands at equal height like balanced scales, shifting slightly up and down.",
+      "related": ["Office", "Location", "Hello", "Thank you"]
+    },
+    {
+      "word": "Office",
+      "category": "Bank",
+      "situations": ["Bank", "Hospital", "Court", "General"],
+      "media": "media/office.mp4",
+      "instruction": "Form a neat box outline with flat hands facing each other, ending with palms down.",
+      "related": ["Bank", "Court", "Hospital", "School"]
+    },
+    {
+      "word": "India",
+      "category": "Court",
+      "situations": ["Court", "Bank", "General"],
+      "media": "media/india.mp4",
+      "instruction": "Tap index fingertip lightly at center of forehead just above eyebrows.",
+      "related": ["City", "Court", "Bank", "Location"]
+    },
+    {
+      "word": "Location",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/location.mp4",
+      "instruction": "Point index finger downward firmly while circling slightly above flat opposite palm.",
+      "related": ["Street or Road", "Train Station", "Hospital", "Bank"]
+    },
+    {
+      "word": "City",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/city.mp4",
+      "instruction": "Bring fingertips of both open hands together repeatedly like pitched rooftops.",
+      "related": ["India", "Street or Road", "House", "Location"]
+    },
+    {
+      "word": "House",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank"],
+      "media": "media/house.mp4",
+      "instruction": "Touch fingertips overhead like a roof slope, then sweep hands straight down walls.",
+      "related": ["City", "Location", "Street or Road"]
+    },
+    {
+      "word": "Ground",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/ground.mp4",
+      "instruction": "Lower both flat palms parallel toward waist level and sweep outward.",
+      "related": ["Park", "Street or Road", "Location"]
+    },
+    {
+      "word": "Library",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/library.mp4",
+      "instruction": "Open both flat palms together like opening a book, then tap chest lightly.",
+      "related": ["School", "University", "Office"]
+    },
+    {
+      "word": "Market",
+      "category": "Places & Daily",
+      "situations": ["General", "Bank"],
+      "media": "media/market.mp4",
+      "instruction": "Alternate curved hands forward as if handing and receiving items at a stall.",
+      "related": ["Store or Shop", "Bank", "Street or Road"]
+    },
+    {
+      "word": "Park",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/park.mp4",
+      "instruction": "Wiggle raised spread fingers slightly upward like tree branches in a breeze.",
+      "related": ["Ground", "Street or Road", "Temple"]
+    },
+    {
+      "word": "Restaurant",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/restaurant.mp4",
+      "instruction": "Bring bunched fingers toward mouth twice, then tap open palm for place.",
+      "related": ["Store or Shop", "Market", "City"]
+    },
+    {
+      "word": "School",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/school.mp4",
+      "instruction": "Clap flat hands briskly twice in front of chest.",
+      "related": ["University", "Library", "Office"]
+    },
+    {
+      "word": "Store or Shop",
+      "category": "Places & Daily",
+      "situations": ["General", "Bank"],
+      "media": "media/store_or_shop.mp4",
+      "instruction": "Tap fist lightly on open palm and gesture outward as if offering goods.",
+      "related": ["Market", "Bank", "Restaurant"]
+    },
+    {
+      "word": "Street or Road",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/street_or_road.mp4",
+      "instruction": "Hold both flat hands vertical side by side and glide straight forward.",
+      "related": ["Location", "Train Station", "City"]
+    },
+    {
+      "word": "Temple",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/temple.mp4",
+      "instruction": "Join both palms together in prayer in front of chest and raise slightly.",
+      "related": ["Hello", "Thank you", "Park"]
+    },
+    {
+      "word": "Train Station",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/train_station.mp4",
+      "instruction": "Slide two extended fingers back and forth across two flat fingers on opposite hand.",
+      "related": ["Street or Road", "Location", "City"]
+    },
+    {
+      "word": "University",
+      "category": "Places & Daily",
+      "situations": ["General"],
+      "media": "media/university.mp4",
+      "instruction": "Form U shape near temple and lift upward slightly like a graduation cap.",
+      "related": ["School", "Library", "Office"]
+    },
+    {
+      "word": "I",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/i.mp4",
+      "instruction": "Point index finger cleanly inward to center of your own chest.",
+      "related": ["you", "we", "they"]
+    },
+    {
+      "word": "you",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/you.mp4",
+      "instruction": "Point index finger forward steadily toward the person you are addressing.",
+      "related": ["I", "you (plural)", "we"]
+    },
+    {
+      "word": "he",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/he.mp4",
+      "instruction": "Point index finger slightly to side at shoulder height.",
+      "related": ["she", "they", "I"]
+    },
+    {
+      "word": "she",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/she.mp4",
+      "instruction": "Point index finger gently to side after brushing near cheek.",
+      "related": ["he", "they", "you"]
+    },
+    {
+      "word": "it",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/it.mp4",
+      "instruction": "Point index finger downward slightly toward neutral space in front.",
+      "related": ["I", "you", "Location"]
+    },
+    {
+      "word": "we",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/we.mp4",
+      "instruction": "Touch right shoulder with index finger, then sweep in an arc to left shoulder.",
+      "related": ["I", "you (plural)", "they"]
+    },
+    {
+      "word": "you (plural)",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/you_plural.mp4",
+      "instruction": "Sweep pointing index finger smoothly left to right across listeners.",
+      "related": ["you", "we", "they"]
+    },
+    {
+      "word": "they",
+      "category": "Places & Daily",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/they.mp4",
+      "instruction": "Sweep pointing finger laterally outward toward a group to the side.",
+      "related": ["we", "he", "she"]
+    },
+    {
+      "word": "handsUp",
+      "category": "Hospital",
+      "situations": ["Hospital", "Court", "General"],
+      "media": "media/hands_up.mp4",
+      "instruction": "Raise both open hands to shoulder height with palms clearly visible.",
+      "related": ["Help", "Alright", "Hospital"]
+    },
+    {
+      "word": "A",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_a.mp4",
+      "instruction": "Close four fingers into a relaxed fist with thumb resting upright on the side.",
+      "related": ["B", "C", "S"]
+    },
+    {
+      "word": "B",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_b.mp4",
+      "instruction": "Hold four fingers straight together upward and fold thumb across palm.",
+      "related": ["A", "C", "D"]
+    },
+    {
+      "word": "C",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_c.mp4",
+      "instruction": "Curve fingers and thumb smoothly into a clear C shape facing sideways.",
+      "related": ["B", "D", "O"]
+    },
+    {
+      "word": "D",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_d.mp4",
+      "instruction": "Raise index finger straight up while touching thumb to remaining fingertips.",
+      "related": ["C", "E", "I"]
+    },
+    {
+      "word": "E",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_e.mp4",
+      "instruction": "Curl all fingertips downward slightly above tucked thumb.",
+      "related": ["D", "F", "A"]
+    },
+    {
+      "word": "F",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_f.mp4",
+      "instruction": "Pinch thumb and index fingertips together while extending remaining three fingers.",
+      "related": ["E", "G", "W"]
+    },
+    {
+      "word": "G",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_g.mp4",
+      "instruction": "Point index finger horizontally beside parallel thumb with other fingers curled.",
+      "related": ["F", "H", "Q"]
+    },
+    {
+      "word": "H",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_h.mp4",
+      "instruction": "Extend index and middle fingers horizontally together pointing sideways.",
+      "related": ["G", "I", "U"]
+    },
+    {
+      "word": "I",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_i.mp4",
+      "instruction": "Raise little finger straight upward from a closed fist.",
+      "related": ["H", "J", "Y"]
+    },
+    {
+      "word": "J",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_j.mp4",
+      "instruction": "Trace a smooth J curve in the air using your raised little finger.",
+      "related": ["I", "K", "Z"]
+    },
+    {
+      "word": "K",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_k.mp4",
+      "instruction": "Raise index and middle fingers in a V with thumb tucked between their bases.",
+      "related": ["J", "L", "V"]
+    },
+    {
+      "word": "L",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_l.mp4",
+      "instruction": "Extend index finger up and thumb straight out at 90 degrees like an L.",
+      "related": ["K", "M", "G"]
+    },
+    {
+      "word": "M",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_m.mp4",
+      "instruction": "Fold first three fingers gently forward over tucked thumb.",
+      "related": ["L", "N", "W"]
+    },
+    {
+      "word": "N",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_n.mp4",
+      "instruction": "Fold index and middle fingers smoothly over tucked thumb.",
+      "related": ["M", "O", "U"]
+    },
+    {
+      "word": "O",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_o.mp4",
+      "instruction": "Bring all fingertips together to meet the thumb tip in a clean circle.",
+      "related": ["C", "N", "P"]
+    },
+    {
+      "word": "P",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_p.mp4",
+      "instruction": "Tilt K handshape downward with middle finger pointing toward the floor.",
+      "related": ["K", "O", "Q"]
+    },
+    {
+      "word": "Q",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_q.mp4",
+      "instruction": "Tilt thumb and index finger downward cleanly like an upside-down G.",
+      "related": ["G", "P", "R"]
+    },
+    {
+      "word": "R",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_r.mp4",
+      "instruction": "Cross index and middle fingers upright together with other fingers closed.",
+      "related": ["Q", "S", "U"]
+    },
+    {
+      "word": "S",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_s.mp4",
+      "instruction": "Close fingers into a steady fist with thumb wrapped across the front.",
+      "related": ["A", "R", "T"]
+    },
+    {
+      "word": "T",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_t.mp4",
+      "instruction": "Tuck thumb gently between index and middle fingers in a closed fist.",
+      "related": ["S", "U", "M"]
+    },
+    {
+      "word": "U",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_u.mp4",
+      "instruction": "Raise index and middle fingers pressed tightly together pointing straight up.",
+      "related": ["H", "V", "R"]
+    },
+    {
+      "word": "V",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_v.mp4",
+      "instruction": "Raise index and middle fingers spread apart in a clear V shape.",
+      "related": ["U", "W", "K"]
+    },
+    {
+      "word": "W",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_w.mp4",
+      "instruction": "Raise three fingers spread clearly upward with thumb holding little finger.",
+      "related": ["V", "F", "X"]
+    },
+    {
+      "word": "X",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_x.mp4",
+      "instruction": "Bend raised index finger into a clear hook while closing remaining fingers.",
+      "related": ["W", "Y", "R"]
+    },
+    {
+      "word": "Y",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_y.mp4",
+      "instruction": "Extend thumb and little finger outward while folding three middle fingers.",
+      "related": ["I", "X", "Z"]
+    },
+    {
+      "word": "Z",
+      "category": "A-Z",
+      "situations": ["General", "Hospital", "Bank", "Court"],
+      "media": "media/letter_z.mp4",
+      "instruction": "Use raised index finger to draw a crisp Z stroke in front of you.",
+      "related": ["J", "Y", "A"]
+    }
+  ]
+}

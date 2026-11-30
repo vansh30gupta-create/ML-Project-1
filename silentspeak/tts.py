@@ -18,7 +18,8 @@ class OfflineTTS:
         self._rate = rate
         self._volume = volume
         self._language = "en"
-        self._queue: queue.Queue[Optional[str]] = queue.Queue(maxsize=8)
+        self._voice_name = "Auto (Match Active Language)"
+        self._queue: queue.Queue[Optional[tuple[str, bool]]] = queue.Queue(maxsize=8)
         self._stop_event = threading.Event()
         self._spoken_count = 0
         self._last_text: str = ""
@@ -39,10 +40,13 @@ class OfflineTTS:
     def set_language(self, language: str) -> None:
         self._language = language if language in ("en", "hi") else "en"
 
+    def set_voice(self, voice_name: str) -> None:
+        self._voice_name = (voice_name or "Auto (Match Active Language)").strip()
+
     def speak(self, text: str, force: bool = False) -> None:
         """Enqueue text for asynchronous offline speech, suppressing duplicate repeats."""
         clean = text.strip() if text else ""
-        if not self.enabled or not clean:
+        if not clean or (not force and not self.enabled):
             return
         now = time.monotonic()
         if not force and clean == self._last_text and (now - self._last_enqueue_time) < self.dedup_window_sec:
@@ -55,7 +59,7 @@ class OfflineTTS:
             except queue.Empty:
                 break
         try:
-            self._queue.put_nowait(clean)
+            self._queue.put_nowait((clean, bool(force)))
         except queue.Full:
             pass
 
@@ -65,9 +69,16 @@ class OfflineTTS:
         return max(-10, min(10, int(round((wpm - 170) / 15.0))))
 
     @staticmethod
-    def _select_sapi_voice(sp_voice: object, language: str) -> None:
+    def _select_sapi_voice(sp_voice: object, language: str, voice_name: str = "") -> None:
         try:
             voices = sp_voice.GetVoices()
+            preferred = voice_name.strip().lower()
+            if preferred and not preferred.startswith("auto"):
+                for i in range(voices.Count):
+                    v = voices.Item(i)
+                    if preferred in str(v.GetDescription()).lower():
+                        sp_voice.Voice = v
+                        return
             target_tokens = (
                 ("hindi", "hi-in", "hi_in", "hemant", "kalpana")
                 if language == "hi"
@@ -83,9 +94,16 @@ class OfflineTTS:
             pass
 
     @staticmethod
-    def _select_pyttsx3_voice(engine: object, language: str) -> None:
+    def _select_pyttsx3_voice(engine: object, language: str, voice_name: str = "") -> None:
         try:
             voices = engine.getProperty("voices") or []
+            preferred = voice_name.strip().lower()
+            if preferred and not preferred.startswith("auto"):
+                for v in voices:
+                    desc = f"{getattr(v, 'name', '')} {getattr(v, 'id', '')}".lower()
+                    if preferred in desc:
+                        engine.setProperty("voice", v.id)
+                        return
             target_tokens = (
                 ("hindi", "hi-in", "hi_in", "hemant", "kalpana")
                 if language == "hi"
@@ -117,12 +135,12 @@ class OfflineTTS:
 
     def _speak_once(self, backend: str, engine: object, text: str) -> None:
         if backend == "sapi":
-            self._select_sapi_voice(engine, self._language)
+            self._select_sapi_voice(engine, self._language, self._voice_name)
             engine.Rate = self._wpm_to_sapi_rate(self._rate)
             engine.Volume = max(0, min(100, int(round(self._volume * 100))))
             engine.Speak(text, 0)
         elif backend == "pyttsx3":
-            self._select_pyttsx3_voice(engine, self._language)
+            self._select_pyttsx3_voice(engine, self._language, self._voice_name)
             engine.setProperty("rate", self._rate)
             engine.setProperty("volume", self._volume)
             engine.say(text)
@@ -144,13 +162,14 @@ class OfflineTTS:
         try:
             while not self._stop_event.is_set():
                 try:
-                    text = self._queue.get(timeout=0.2)
+                    item = self._queue.get(timeout=0.2)
                 except queue.Empty:
                     continue
 
-                if text is None:
+                if item is None:
                     break
-                if engine is None or not self.enabled:
+                text, forced = item
+                if engine is None or (not forced and not self.enabled):
                     continue
 
                 try:
