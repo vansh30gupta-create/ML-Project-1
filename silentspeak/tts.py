@@ -8,7 +8,7 @@ import threading
 import time
 from typing import Optional
 
-logger = logging.getLogger(__name__) 
+logger = logging.getLogger(__name__)
 
 
 class OfflineTTS:
@@ -176,13 +176,13 @@ class OfflineTTS:
                 except queue.Empty:
                     continue
 
-              if item is None:
-    break
+                if item is None:
+                    break
 
-text, forced = item
+                text, forced = item
 
-if engine is None or (not forced and not self.enabled):
-    continue
+                if engine is None or (not forced and not self.enabled):
+                    continue
 
                 try:
                     self._speak_once(backend, engine, text)
