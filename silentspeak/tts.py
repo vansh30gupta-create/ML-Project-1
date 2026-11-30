@@ -181,7 +181,7 @@ class OfflineTTS:
 
                 text, forced = item
 
-                if engine is None or (not forced and not self.enabled):
+                if (engine is None and backend != "headless") or (not forced and not self.enabled):
                     continue
 
                 try:
