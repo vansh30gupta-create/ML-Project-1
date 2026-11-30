@@ -9,10 +9,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMessageBox
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from silentspeak.admin_auth import verify_admin_pin
 from silentspeak.config import load_config
@@ -25,6 +22,7 @@ import silentspeak.ui_settings as ui_settings_mod
 
 @pytest.fixture(scope="module")
 def qapp():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance()
     if app is None:
         app = QApplication([])

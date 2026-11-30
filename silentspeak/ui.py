@@ -2158,7 +2158,7 @@ class SilentSpeakWindow(QMainWindow):
             self.directory_tab.reload_manifest()
 
     def _attach_last_clip_to_directory(self) -> None:
-        """Admin hook: attach the most recently recorded clip (or latest sample for label) to Sign Directory."""
+        """Attach the latest recorded clip (or sample for this label) to Sign Directory."""
         target_clip = self._last_recorded_clip
         if not target_clip:
             label = self.rec_label_edit.text().strip()
