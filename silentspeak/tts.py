@@ -8,7 +8,7 @@ import threading
 import time
 from typing import Optional
 
-logger = logging.getLogger(__name__) 
+logger = logging.getLogger(__name__)
 
 
 class OfflineTTS:
