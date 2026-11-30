@@ -7,21 +7,371 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import numpy as np
 import pytest
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-import silentspeak.ui_settings as ui_settings_mod
 from silentspeak.admin_auth import verify_admin_pin
 from silentspeak.config import load_config
 from silentspeak.features import RAW_FEATURE_DIM, SEQ_LEN
 from silentspeak.settings_page import SettingsDialog
 from silentspeak.sign_directory import SignDetailDialog
 from silentspeak.ui import SilentSpeakWindow
+import silentspeak.ui_settings as ui_settings_mod
 
 
 @pytest.fixture(scope="module")
 def qapp():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+    yield app
+
+
+@pytest.fixture()
+def isolated_window(qapp, tmp_path: Path, monkeypatch):
+    """Create a SilentSpeakWindow backed by isolated tmp_path config/db/settings/manifest."""
+    cfg = load_config()
+    cfg.paths.database_path = str(tmp_path / "test_silentspeak.db")
+    cfg.paths.raw_data_dir = str(tmp_path / "raw")
+    cfg.paths.processed_data_dir = str(tmp_path / "processed")
+    vocab_dst = tmp_path / "vocabulary.json"
+    shutil.copy2(cfg.resolve(cfg.paths.vocabulary_path), vocab_dst)
+    cfg.paths.vocabulary_path = str(vocab_dst)
+    cfg.app.enable_logging = False
+
+    settings_file = tmp_path / "settings.json"
+    monkeypatch.setattr(ui_settings_mod, "get_user_settings_path", lambda: settings_file)
+
+    manifest_dir = tmp_path / "sign_directory"
+    manifest_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        cfg.root_dir / "data" / "sign_directory" / "manifest.json",
+        manifest_dir / "manifest.json",
+    )
+
+    win = SilentSpeakWindow(cfg=cfg)
+    # Redirect SignDirectoryPage to isolated manifest
+    win.directory_tab.manifest_path = manifest_dir / "manifest.json"
+    win.directory_tab.reload_manifest()
+    # Skip onboarding overlay for direct UI testing unless explicitly tested
+    win.onboarding_overlay._finish()
+    win.show()
+    qapp.processEvents()
+    # Silence TTS hardware volume during automated test runs
+    win.tts.set_volume(0.0)
+    try:
+        yield win, tmp_path
+    finally:
+        win.close()
+
+
+def _wait_tts_count(tts, expected_min: int, timeout: float = 4.0) -> int:
+    deadline = time.perf_counter() + timeout
+    while tts._spoken_count < expected_min and time.perf_counter() < deadline:
+        QApplication.processEvents()
+        time.sleep(0.05)
+    return tts._spoken_count
+
+
+def test_live_page_all_buttons_and_connections(isolated_window) -> None:
+    win, _ = isolated_window
+
+    # Language & Situation wiring
+    assert win.lang_combo.count() >= 1
+    if win.lang_combo.count() > 1:
+        win.lang_combo.setCurrentIndex(1)
+        assert win.sentence_builder.language == "hi"
+        assert win.tts._language == "hi"
+        win.lang_combo.setCurrentIndex(0)
+        assert win.sentence_builder.language == "en"
+
+    win.domain_combo.setCurrentText("Hospital")
+    assert win.sentence_builder.domain == "Hospital"
+    assert win.directory_tab._current_situation == "Hospital"
+
+    # Mode buttons: Words | Alphabet | Auto
+    win._live_mode_buttons["Words"].click()
+    assert win._active_mode == "Words"
+    win._live_mode_buttons["Alphabet"].click()
+    assert win._active_mode == "Alphabet"
+    win._live_mode_buttons["Auto"].click()
+    assert win._active_mode == win._user_settings.translation_mode
+
+    # Sensitivity buttons
+    win._sens_buttons["Low"].click()
+    assert win._confidence_threshold == pytest.approx(0.72)
+    win._sens_buttons["High"].click()
+    assert win._confidence_threshold == pytest.approx(0.35)
+    win._sens_buttons["Medium"].click()
+    assert win._confidence_threshold == pytest.approx(0.55)
+
+    # Auto-Speak toggle OFF -> Speak button & Recent chip still speak when explicitly clicked
+    win.speak_chk.setChecked(False)
+    assert not win.tts.enabled
+    base_spoken = win.tts._spoken_count
+
+    win._on_gesture_emitted("Hospital", 0.92, "Hospital")
+    assert "hospital" in win.caption_label.text().lower()
+    assert "HOSPITAL" in win.detected_sign_lbl.text()
+
+    win.speak_now_btn.click()
+    assert _wait_tts_count(win.tts, base_spoken + 1) >= base_spoken + 1
+
+    # Copy button copies current sentence to clipboard
+    win.copy_btn.click()
+    assert QApplication.clipboard().text() == win.caption_label.text()
+
+    # Recent history chip recall + speak
+    prev_spoken = win.tts._spoken_count
+    win._recall_history_sentence(win.caption_label.text())
+    assert win.detected_sign_lbl.text() == "RECALLED FROM HISTORY"
+    assert _wait_tts_count(win.tts, prev_spoken + 1) >= prev_spoken + 1
+
+    # Alphabet fingerspelling: Letter -> Space -> Backspace -> Clear
+    win._on_letter_emitted("H", 0.95)
+    win._on_letter_emitted("I", 0.96)
+    assert win.caption_label.text() == "HI"
+    win.space_btn.click()
+    assert win.caption_label.text() == "HI "
+    win.bksp_btn.click()
+    assert win.caption_label.text() == "HI"
+    win.clear_btn.click()
+    assert win.caption_label.text() == "Your translated sentence will appear here"
+
+    # Help button opens onboarding overlay
+    win.help_btn.click()
+    assert win.onboarding_overlay.isVisible()
+    win.onboarding_overlay.next_btn.click()
+    win.onboarding_overlay.back_btn.click()
+    win.onboarding_overlay.skip_btn.click()
+    assert not win.onboarding_overlay.isVisible()
+
+    # How to sign? jumps to Sign Directory focused on detected sign
+    win._on_gesture_emitted("Hello", 0.95, "Hello")
+    win.how_to_sign_btn.click()
+    assert win.tabs.currentWidget() is win.directory_tab
+    assert "hello" in win.directory_tab.search_edit.text().lower()
+
+
+def test_sign_directory_buttons_and_hear_word(isolated_window) -> None:
+    win, _ = isolated_window
+    dir_page = win.directory_tab
+    win.tabs.setCurrentWidget(dir_page)
+
+    dir_page.reset_filters()
+    assert len(dir_page._cards) > 0
+
+    # Category pill filter
+    if "A-Z" in dir_page._cat_buttons:
+        dir_page._cat_buttons["A-Z"].click()
+        assert all(c.entry.category == "A-Z" for c in dir_page._cards)
+
+    # Situation filter toggle
+    dir_page._cat_buttons["All"].click()
+    win.domain_combo.setCurrentText("Hospital")
+    dir_page.situation_filter_btn.setChecked(True)
+    assert len(dir_page._cards) > 0
+
+    # Empty search -> Show All Signs reset button
+    dir_page.search_edit.setText("zzznonexistentzzz")
+    assert dir_page.empty_box.isVisible()
+    dir_page.reset_filters()
+    assert not dir_page.empty_box.isVisible()
+
+    # Detail dialog + Hear Word button (verifies TypeError fix & forced speech)
+    entry = dir_page._cards[0].entry
+    win.speak_chk.setChecked(False)
+    before_spoken = win.tts._spoken_count
+    dlg = SignDetailDialog(
+        entry=entry,
+        entry_lookup=dir_page._entry_lookup,
+        speak_callback=dir_page.speak_callback,
+        practice_callback=dir_page.trigger_practice_hook,
+        parent=dir_page,
+    )
+    for btn in dlg.findChildren(type(dir_page.back_btn)):
+        if "Hear Word" in btn.text():
+            btn.click()
+            break
+    dlg.close()
+    assert _wait_tts_count(win.tts, before_spoken + 1) >= before_spoken + 1
+
+    # Back to Live button
+    dir_page.back_btn.click()
+    assert win.tabs.currentWidget() is win.live_tab
+
+
+def test_settings_dialog_connections(isolated_window) -> None:
+    win, _ = isolated_window
+    dlg = SettingsDialog(
+        settings=win._user_settings,
+        app_name=win.cfg.app.name,
+        app_version=win.cfg.app.version,
+        parent=win,
+    )
+    dlg.text_scale_changed.connect(win._on_text_scale_changed)
+    dlg.high_contrast_changed.connect(win._on_high_contrast_changed)
+    dlg.voice_rate_changed.connect(win._on_voice_rate_changed)
+    dlg.voice_volume_changed.connect(win._on_voice_volume_changed)
+    dlg.voice_name_changed.connect(win._on_voice_name_changed)
+    dlg.test_voice_requested.connect(win._test_voice)
+    dlg.translation_mode_changed.connect(win._on_mode_changed)
+    dlg.camera_index_changed.connect(win._on_camera_index_changed)
+    dlg.mirror_camera_changed.connect(win._on_mirror_camera_changed)
+    dlg.reset_defaults_requested.connect(win._reset_settings_to_defaults)
+    win._active_settings_dlg = dlg
+
+    try:
+        # Text scale & High Contrast
+        dlg._preset_buttons["Large (125%)"].click()
+        assert win._text_scale == 125
+        dlg.hc_btn.setChecked(True)
+        assert win._high_contrast is True
+        assert "#000000" in win.admin_video_label.styleSheet().lower()
+
+        # Voice controls + Test Voice with Auto-Speak OFF
+        win.speak_chk.setChecked(False)
+        dlg.rate_slider.setValue(190)
+        assert win.tts._rate == 190
+        dlg.vol_slider.setValue(0)
+        assert win.tts._volume == pytest.approx(0.0)
+        dlg._on_voice_changed("Microsoft Zira Desktop")
+        assert win.tts._voice_name == "Microsoft Zira Desktop"
+
+        before_spoken = win.tts._spoken_count
+        dlg.test_voice_btn.click()
+        assert _wait_tts_count(win.tts, before_spoken + 1) >= before_spoken + 1
+
+        # Mode & Mirror
+        dlg.mode_combo.setCurrentIndex(1)  # Hands only -> Words
+        assert win._user_settings.translation_mode == "Words"
+        dlg.mirror_btn.setChecked(False)
+        assert win.cfg.camera.flip_horizontal is False
+
+        # Reset to defaults
+        win._reset_settings_to_defaults()
+        assert win._text_scale == 100
+        assert win._high_contrast is False
+        assert win._user_settings.translation_mode == "Hybrid"
+    finally:
+        win._active_settings_dlg = None
+        dlg.close()
+
+
+def test_admin_ui_clean_and_all_connections_work(isolated_window, monkeypatch) -> None:
+    win, tmp_path = isolated_window
+
+    # 1. Admin starts locked; clutter (Kaggle/HF importer) is removed
+    assert not win._admin_unlocked
+    assert not win.admin_panel.isEnabled()
+    assert not win.change_pin_btn.isEnabled()
+    assert not hasattr(win, "kaggle_slug_edit")
+    assert not hasattr(win, "hf_repo_edit")
+    assert not hasattr(win, "ds_status_lbl")
+
+    # 2. Wrong PIN is rejected
+    auth_file = tmp_path / "admin_auth.json"
+    monkeypatch.setattr("silentspeak.admin_auth.get_admin_auth_path", lambda: auth_file)
+
+    with (
+        patch("silentspeak.ui.QInputDialog.getText", return_value=("0000", True)),
+        patch("silentspeak.ui.QMessageBox.warning") as warn_mock,
+    ):
+        win._on_lock_icon_clicked()
+        assert not win._admin_unlocked
+        warn_mock.assert_called_once()
+
+    # 3. Valid default PIN unlocks Admin (dismiss first-run ChangePinDialog)
+    with (
+        patch("silentspeak.ui.QInputDialog.getText", return_value=("1234", True)),
+        patch("silentspeak.ui.ChangePinDialog.exec", return_value=0),
+    ):
+        win._on_lock_icon_clicked()
+
+    assert win._admin_unlocked
+    assert win.admin_panel.isEnabled()
+    assert win.change_pin_btn.isEnabled()
+    assert win.tabs.currentWidget() is win.admin_tab
+
+    # 4. Recording validation & dynamic sample count
+    with patch("silentspeak.ui.QMessageBox.warning") as warn_mock:
+        win.rec_label_edit.setText("")
+        win.rec_btn.click()
+        warn_mock.assert_called_once()
+
+    # Pre-seed 2 samples on disk and check dynamic sample counter
+    sample_dir = tmp_path / "raw" / "Water"
+    sample_dir.mkdir(parents=True, exist_ok=True)
+    fake_seq = np.zeros((SEQ_LEN, RAW_FEATURE_DIM), dtype=np.float32)
+    sample_path = sample_dir / "S01_sample1.npy"
+    np.save(sample_path, fake_seq)
+    np.save(sample_dir / "S01_sample2.npy", fake_seq)
+
+    win.rec_label_edit.setText("Water")
+    assert "2 saved" in win.rec_count_lbl.text()
+
+    # 5. Simulated recording completion + Attach Clip to Sign Directory
+    win._rec_burst_total = 1
+    win._rec_burst_done = 0
+    win._on_sample_recorded("Water", 2, str(sample_path), 0)
+    assert win._last_recorded_clip == ("Water", str(sample_path))
+
+    win.attach_dir_btn.click()
+    manifest_data = json.loads(
+        (tmp_path / "sign_directory" / "manifest.json").read_text(encoding="utf-8")
+    )
+    water_entries = [e for e in manifest_data["entries"] if e["word"] == "Water"]
+    assert len(water_entries) == 1
+    assert (tmp_path / "sign_directory" / water_entries[0]["media"]).exists()
+
+    # Also test fallback when _last_recorded_clip is None
+    win._last_recorded_clip = None
+    win.attach_dir_btn.click()
+    assert "Attached" in win.rec_status_lbl.text()
+
+    # 6. Cancel recording resets countdown & state
+    win._rec_pending = {"label": "Water"}
+    win._rec_countdown_timer.start(1000)
+    win.cancel_rec_btn.setVisible(True)
+    win.cancel_rec_btn.click()
+    assert not win._rec_countdown_timer.isActive()
+    assert not win.cancel_rec_btn.isVisible()
+    assert "cancelled" in win.rec_status_lbl.text().lower()
+
+    # 7. Retrain button triggers BackgroundTaskWorker & disables buttons while busy
+    with patch("silentspeak.ui.BackgroundTaskWorker.start") as bg_start:
+        win.retrain_btn.click()
+        bg_start.assert_called_once()
+        assert not win.retrain_btn.isEnabled()
+        assert not win.rec_btn.isEnabled()
+        win._on_bg_finished(True, "Model retrained & hot-reloaded!", win.rec_status_lbl)
+        assert win.retrain_btn.isEnabled()
+        assert win.rec_btn.isEnabled()
+
+    # 8. Local Session Logging checkbox + Refresh + Delete All Logs
+    win.logging_chk.setChecked(True)
+    assert win.cfg.app.enable_logging is True
+    win._maybe_log("Water", 0.91)
+    win.refresh_logs_btn.click()
+    assert win.logs_list.count() == 1
+    assert "Water" in win.logs_list.item(0).text()
+
+    with (
+        patch("silentspeak.ui.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes),
+        patch("silentspeak.ui.QMessageBox.information"),
+    ):
+        win.del_logs_btn.click()
+    assert win.logs_list.count() == 0
+
+    # 9. Lock button locks Admin & returns to Live Translation
+    win.unlock_btn.click()
+    assert not win._admin_unlocked
+    assert not win.admin_panel.isEnabled()
+    assert not win.change_pin_btn.isEnabled()
+    assert win.tabs.currentWidget() is win.live_tab
+
+    # 10. PIN verification sanity
+    ok, _ = verify_admin_pin("1234", initial_pin="1234", auth_path=auth_file)
+    assert ok
