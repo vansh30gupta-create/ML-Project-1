@@ -9,15 +9,18 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QFocusEvent, QKeyEvent, QPalette
+from PyQt6.QtWidgets import QApplication, QMessageBox, QScrollArea
 
 from silentspeak.admin_auth import verify_admin_pin
 from silentspeak.config import load_config
 from silentspeak.features import RAW_FEATURE_DIM, SEQ_LEN
-from silentspeak.settings_page import SettingsDialog
+from silentspeak.settings_page import SettingsPage
 from silentspeak.sign_directory import SignDetailDialog
 from silentspeak.ui import SilentSpeakWindow
 import silentspeak.ui_settings as ui_settings_mod
+from silentspeak.ui_theme import DARK_TOKENS, LIGHT_TOKENS, resolve_theme_tokens
 
 
 @pytest.fixture(scope="module")
@@ -203,61 +206,213 @@ def test_sign_directory_buttons_and_hear_word(isolated_window) -> None:
     assert win.tabs.currentWidget() is win.live_tab
 
 
-def test_settings_dialog_connections(isolated_window) -> None:
+def test_settings_page_connections_and_navigation(isolated_window, monkeypatch) -> None:
     win, _ = isolated_window
-    dlg = SettingsDialog(
-        settings=win._user_settings,
-        app_name=win.cfg.app.name,
-        app_version=win.cfg.app.version,
-        parent=win,
+    page = win.settings_tab
+    assert isinstance(page, SettingsPage)
+
+    # Open Settings from Live page via gear button (full page, not popup)
+    win.open_settings_btn.click()
+    assert win.tabs.currentWidget() is page
+
+    # Text scale & Theme (Dark / Light / System)
+    assert win._theme_choice == "Dark"
+    page._preset_buttons["Large"].click()
+    assert win._text_scale == 125
+    assert "(125%)" in page.preview_lbl.text()
+
+    page.scale_spin.setValue(175)
+    assert win._text_scale == 175
+    assert "(175%)" in page.preview_lbl.text()
+
+    page._theme_buttons["Light"].click()
+    assert win._theme_choice == "Light"
+    assert LIGHT_TOKENS.video_bg.lower() in win.admin_video_label.styleSheet().lower()
+    assert win.camera_surface.empty_start_btn.objectName() == "PrimaryBtn"
+    assert LIGHT_TOKENS.primary.lower() in win.styleSheet().lower()
+
+    # Empty-state Start Camera button & top-bar gear button use crisp Light colors
+    win.tabs.setCurrentWidget(win.live_tab)
+    QApplication.processEvents()
+    cs = win.camera_surface
+    cs_img = cs.grab().toImage()
+    pt = cs.empty_start_btn.mapTo(cs, cs.empty_start_btn.rect().topLeft())
+    assert cs_img.pixelColor(pt.x() + 6, pt.y() + 6).name() == LIGHT_TOKENS.primary.lower()
+    assert (
+        cs.empty_start_btn.palette().color(QPalette.ColorRole.ButtonText).name()
+        == LIGHT_TOKENS.primary_text.lower()
     )
-    dlg.text_scale_changed.connect(win._on_text_scale_changed)
-    dlg.high_contrast_changed.connect(win._on_high_contrast_changed)
-    dlg.voice_rate_changed.connect(win._on_voice_rate_changed)
-    dlg.voice_volume_changed.connect(win._on_voice_volume_changed)
-    dlg.voice_name_changed.connect(win._on_voice_name_changed)
-    dlg.test_voice_requested.connect(win._test_voice)
-    dlg.translation_mode_changed.connect(win._on_mode_changed)
-    dlg.camera_index_changed.connect(win._on_camera_index_changed)
-    dlg.mirror_camera_changed.connect(win._on_mirror_camera_changed)
-    dlg.reset_defaults_requested.connect(win._reset_settings_to_defaults)
-    win._active_settings_dlg = dlg
+    assert (
+        win.open_settings_btn.palette().color(QPalette.ColorRole.ButtonText).name()
+        == LIGHT_TOKENS.text_primary.lower()
+    )
+    win.tabs.setCurrentWidget(page)
 
-    try:
-        # Text scale & High Contrast
-        dlg._preset_buttons["Large (125%)"].click()
-        assert win._text_scale == 125
-        dlg.hc_btn.setChecked(True)
-        assert win._high_contrast is True
-        assert "#000000" in win.admin_video_label.styleSheet().lower()
+    page._theme_buttons["System"].click()
+    assert win._theme_choice == "System"
+    assert resolve_theme_tokens("System") in (DARK_TOKENS, LIGHT_TOKENS)
 
-        # Voice controls + Test Voice with Auto-Speak OFF
-        win.speak_chk.setChecked(False)
-        dlg.rate_slider.setValue(190)
-        assert win.tts._rate == 190
-        dlg.vol_slider.setValue(0)
-        assert win.tts._volume == pytest.approx(0.0)
-        dlg._on_voice_changed("Microsoft Zira Desktop")
-        assert win.tts._voice_name == "Microsoft Zira Desktop"
+    # 1280x720 at 100% fits without vertical scrolling in 2-column grid with equal row heights
+    page._preset_buttons["Normal"].click()
+    win.resize(1280, 720)
+    QApplication.processEvents()
+    page._relayout_cards(force=True)
+    QApplication.processEvents()
+    scroll = page.findChild(QScrollArea)
+    assert scroll is not None
+    assert page._is_two_col is True
+    assert not scroll.verticalScrollBar().isVisible()
+    assert page.app_card.height() == page.voice_card.height()
+    assert page.trans_card.height() == page.cam_card.height()
 
-        before_spoken = win.tts._spoken_count
-        dlg.test_voice_btn.click()
-        assert _wait_tts_count(win.tts, before_spoken + 1) >= before_spoken + 1
+    # Usable at 1120x680 with large (200%) text size without horizontal clipping
+    page._preset_buttons["Custom"].click()
+    page.scale_spin.setValue(200)
+    win.resize(1120, 680)
+    QApplication.processEvents()
+    page._relayout_cards(force=True)
+    QApplication.processEvents()
+    assert scroll.widget().minimumSizeHint().width() <= scroll.viewport().width()
+    assert page.width() <= 1120
 
-        # Mode & Mirror
-        dlg.mode_combo.setCurrentIndex(1)  # Hands only -> Words
-        assert win._user_settings.translation_mode == "Words"
-        dlg.mirror_btn.setChecked(False)
-        assert win.cfg.camera.flip_horizontal is False
+    # Voice controls + Test Voice with Auto-Speak OFF
+    win.speak_chk.setChecked(False)
+    page.rate_slider.setValue(190)
+    assert win.tts._rate == 190
+    page.vol_slider.setValue(0)
+    assert win.tts._volume == pytest.approx(0.0)
+    page._on_voice_changed("Microsoft Zira Desktop")
+    assert win.tts._voice_name == "Microsoft Zira Desktop"
 
-        # Reset to defaults
-        win._reset_settings_to_defaults()
-        assert win._text_scale == 100
-        assert win._high_contrast is False
-        assert win._user_settings.translation_mode == "Hybrid"
-    finally:
-        win._active_settings_dlg = None
-        dlg.close()
+    before_spoken = win.tts._spoken_count
+    page.test_voice_btn.click()
+    assert _wait_tts_count(win.tts, before_spoken + 1) >= before_spoken + 1
+
+    # Mode & Mirror
+    page.mode_combo.setCurrentIndex(1)  # Hands only -> Words
+    assert win._user_settings.translation_mode == "Words"
+    page.mirror_btn.setChecked(False)
+    assert win.cfg.camera.flip_horizontal is False
+
+    # Reset to defaults (with confirmation)
+    with patch(
+        "silentspeak.settings_page.QMessageBox.question",
+        return_value=QMessageBox.StandardButton.Yes,
+    ):
+        page.reset_btn.click()
+    assert win._text_scale == 100
+    assert win._theme_choice == "Dark"
+    assert win._user_settings.theme == "Dark"
+    assert win._user_settings.translation_mode == "Hybrid"
+
+    # Global shortcuts (Space, Enter, Backspace, Esc) must NOT fire while typing in a field
+    monkeypatch.setattr(win, "isActiveWindow", lambda: True)
+    page.scale_spin.setFocus()
+    QApplication.processEvents()
+    for key in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Backspace, Qt.Key.Key_Escape):
+        evt = QKeyEvent(QEvent.Type.KeyPress, key, Qt.KeyboardModifier.NoModifier)
+        win.eventFilter(page.scale_spin, evt)
+    assert win.tabs.currentWidget() is page
+
+    # Esc leaves Settings when NOT typing in a field
+    page.back_btn.setFocus()
+    QApplication.processEvents()
+    esc_evt = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier)
+    assert win.eventFilter(page.back_btn, esc_evt) is True
+    assert win.tabs.currentWidget() is win.live_tab
+
+    # Back button returns to the page the user came from (e.g., Sign Directory)
+    win.tabs.setCurrentWidget(win.directory_tab)
+    win._open_settings_page()
+    assert win.tabs.currentWidget() is page
+    page.back_btn.click()
+    assert win.tabs.currentWidget() is win.directory_tab
+
+
+def _contrast_ratio(fg_hex: str, bg_hex: str) -> float:
+    def _lum(hex_col: str) -> float:
+        h = hex_col.lstrip("#")
+        vals = []
+        for idx in (0, 2, 4):
+            c = int(h[idx:idx + 2], 16) / 255.0
+            vals.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
+
+    l1, l2 = _lum(fg_hex), _lum(bg_hex)
+    if l1 < l2:
+        l1, l2 = l2, l1
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def test_themes_contrast_migration_and_keyboard_focus(isolated_window, tmp_path: Path) -> None:
+    win, _ = isolated_window
+    cfg = load_config()
+
+    # 1. Legacy high_contrast migration: ignores high_contrast=True, uses Dark, keeps other keys
+    legacy_path = tmp_path / "legacy_settings.json"
+    legacy_path.write_text(
+        json.dumps(
+            {
+                "text_scale_pct": 125,
+                "high_contrast": True,
+                "tts_rate": 195,
+                "tts_volume": 80,
+                "translation_mode": "Words",
+                "camera_index": 1,
+                "mirror_camera": False,
+                "onboarding_done": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    migrated = ui_settings_mod.load_user_settings(cfg, settings_path=legacy_path)
+    assert migrated.theme == "Dark"
+    assert not hasattr(migrated, "high_contrast")
+    assert migrated.text_scale_pct == 125
+    assert migrated.tts_rate == 195
+    assert migrated.tts_volume == 80
+    assert migrated.translation_mode == "Words"
+    assert migrated.camera_index == 1
+    assert migrated.mirror_camera is False
+    assert migrated.onboarding_done is True
+
+    # 2. All text & button state pairs meet WCAG >= 4.5:1 in both Dark and Light themes
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        pairs = [
+            (tokens.text_primary, tokens.background),
+            (tokens.text_primary, tokens.surface),
+            (tokens.text_primary, tokens.surface_elevated),
+            (tokens.text_primary, tokens.surface_interactive),
+            (tokens.text_primary, tokens.surface_pressed),
+            (tokens.text_secondary, tokens.background),
+            (tokens.text_secondary, tokens.surface),
+            (tokens.text_secondary, tokens.surface_elevated),
+            (tokens.text_muted, tokens.background),
+            (tokens.text_muted, tokens.surface),
+            (tokens.text_muted, tokens.surface_elevated),
+            (tokens.text_muted, tokens.video_bg),
+            (tokens.primary_text, tokens.primary),
+            (tokens.primary_text, tokens.primary_hover),
+            (tokens.primary_text, tokens.primary_pressed),
+            (tokens.primary_text, tokens.danger),
+            (tokens.primary_text, tokens.danger_hover),
+            (tokens.primary_text, tokens.danger_pressed),
+            (tokens.success_text, tokens.success_bg),
+            (tokens.warning_text, tokens.warning_bg),
+            (tokens.danger_text, tokens.danger_bg),
+            (tokens.disabled_text, tokens.disabled_bg),
+        ]
+        for fg, bg in pairs:
+            assert _contrast_ratio(fg, bg) >= 4.5, f"{tokens.name}: {fg} on {bg}"
+
+    # 3. Keyboard-only focus outline dynamic property
+    btn = win.start_btn
+    win.eventFilter(btn, QFocusEvent(QFocusEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason))
+    assert btn.property("kbFocus") is False
+    win.eventFilter(btn, QFocusEvent(QFocusEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason))
+    assert btn.property("kbFocus") is True
+    win.eventFilter(btn, QFocusEvent(QFocusEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
+    assert btn.property("kbFocus") is False
 
 
 def test_admin_ui_clean_and_all_connections_work(isolated_window, monkeypatch) -> None:
@@ -375,3 +530,34 @@ def test_admin_ui_clean_and_all_connections_work(isolated_window, monkeypatch) -
     # 10. PIN verification sanity
     ok, _ = verify_admin_pin("1234", initial_pin="1234", auth_path=auth_file)
     assert ok
+
+
+def test_settings_opens_in_two_column_layout_immediately(isolated_window) -> None:
+    """Opening Settings on wide windows must show the 2-column grid right away, before any click."""
+    win, _ = isolated_window
+    win.resize(1280, 720)
+    QApplication.processEvents()
+
+    win.open_settings_btn.click()
+    QApplication.processEvents()
+
+    sp = win.settings_tab
+    assert win.tabs.currentWidget() is sp
+    assert sp._is_two_col is True
+    assert sp.app_card.y() == sp.voice_card.y()
+    assert sp.voice_card.x() > sp.app_card.x()
+    assert sp.scroll.verticalScrollBar().maximum() == 0
+
+    sp.back_btn.click()
+    win.resize(1120, 680)
+    QApplication.processEvents()
+    win.open_settings_btn.click()
+    QApplication.processEvents()
+    assert sp._is_two_col is True
+
+    narrow = SettingsPage(win._user_settings)
+    narrow.resize(900, 720)
+    narrow.show()
+    QApplication.processEvents()
+    assert narrow._is_two_col is False
+    narrow.close()

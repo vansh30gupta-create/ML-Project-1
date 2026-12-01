@@ -3,6 +3,7 @@
 import logging
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from collections import deque
@@ -46,16 +47,25 @@ from silentspeak.config import SilentSpeakConfig, load_config
 from silentspeak.database import SilentSpeakDB
 from silentspeak.features import SEQ_LEN, normalize
 from silentspeak.landmarks import HolisticExtractor
-from silentspeak.lip_reader import LipActivityTracker, fuse_multimodal_confidence
+from silentspeak.lip_reader import (
+    LIP_FEATURE_DIM,
+    LIP_SEQ_LEN,
+    LipActivityTracker,
+    fuse_multimodal_confidence,
+)
 from silentspeak.model import ONNXGestureClassifier
 from silentspeak.postprocess import TemporalSmoother
 from silentspeak.prebuilt_gestures import PrebuiltGestureClassifier
 from silentspeak.sentence_builder import SentenceBuilder
-from silentspeak.settings_page import SettingsDialog
+from silentspeak.settings_page import (
+    SettingsPage,
+    _enumerate_local_cameras,
+    _enumerate_local_voices,
+)
 from silentspeak.sign_directory import SignDirectoryPage
 from silentspeak.tts import OfflineTTS
 from silentspeak.ui_settings import UserSettings, load_user_settings, save_user_settings
-from silentspeak.ui_theme import DARK_TOKENS, HIGH_CONTRAST_TOKENS, build_stylesheet
+from silentspeak.ui_theme import build_stylesheet, resolve_theme_tokens
 from silentspeak.ui_widgets import (
     CameraSurface,
     OnboardingOverlay,
@@ -64,8 +74,37 @@ from silentspeak.ui_widgets import (
 logger = logging.getLogger(__name__)
 
 
+class DeviceCacheWorker(QThread):
+    """Caches local cameras and offline SAPI voices in the background at launch."""
+
+    devices_ready = pyqtSignal(list, list)
+
+    def run(self) -> None:
+        coinit = False
+        if sys.platform == "win32":
+            try:
+                import pythoncom
+
+                pythoncom.CoInitialize()
+                coinit = True
+            except Exception:
+                pass
+        try:
+            cameras = _enumerate_local_cameras()
+            voices = _enumerate_local_voices()
+            self.devices_ready.emit(cameras, voices)
+        finally:
+            if coinit:
+                try:
+                    import pythoncom
+
+                    pythoncom.CoUninitialize()
+                except Exception:
+                    pass
+
+
 class InferenceWorker(QThread):
-    """Background capture -> MediaPipe Holistic -> Multi-Model ONNX inference worker."""
+    """Persistent background worker: preloads models once and streams webcam on demand."""
 
     frame_ready = pyqtSignal(QImage, dict)
     gesture_emitted = pyqtSignal(str, float, str)
@@ -82,9 +121,16 @@ class InferenceWorker(QThread):
         self._mode = mode
         self._domain = cfg.app.default_domain
         self._language = cfg.app.default_language
-        self._running = False
-        self._record_request: Optional[dict] = None
+        self._cond = threading.Condition()
+        self._streaming = False
+        self._start_pending = False
+        self._stop_pending = False
+        self._shutdown = False
         self._reload_requested = False
+        self._stream_generation = 0
+        self._camera_index = cfg.camera.index
+        self._flip_horizontal = cfg.camera.flip_horizontal
+        self._record_request: Optional[dict] = None
 
         self.capture = WebcamCapture(
             camera_index=cfg.camera.index,
@@ -120,6 +166,43 @@ class InferenceWorker(QThread):
     def set_confidence_threshold(self, threshold: float) -> None:
         self.smoother.confidence_threshold = float(threshold)
 
+    def set_flip_horizontal(self, flip: bool) -> None:
+        with self._cond:
+            self._flip_horizontal = bool(flip)
+        self.capture.flip_horizontal = bool(flip)
+
+    def request_start(
+        self,
+        camera_index: int,
+        flip_horizontal: bool,
+        mode: str,
+        domain: str,
+        language: str,
+        threshold: float,
+        generation: int,
+    ) -> None:
+        with self._cond:
+            self._camera_index = int(camera_index)
+            self._flip_horizontal = bool(flip_horizontal)
+            self._mode = mode
+            self._domain = domain
+            self._language = language
+            self.smoother.confidence_threshold = float(threshold)
+            self._stream_generation = int(generation)
+            self._stop_pending = False
+            self._start_pending = True
+            self._cond.notify_all()
+
+    def stop_stream(self) -> None:
+        """Stop webcam capture and release device while keeping worker and models alive."""
+        with self._cond:
+            self._start_pending = False
+            self._stop_pending = True
+            self._streaming = False
+            self._stream_generation += 1
+            self._record_request = None
+            self._cond.notify_all()
+
     def request_record_sample(
         self,
         label: str,
@@ -143,20 +226,34 @@ class InferenceWorker(QThread):
         self.record_progress.emit(0, SEQ_LEN)
 
     def request_model_reload(self) -> None:
-        self._reload_requested = True
+        with self._cond:
+            self._reload_requested = True
+            self._cond.notify_all()
 
-    def stop(self) -> None:
-        self._running = False
-        if not self.wait(3000):
+    def shutdown(self) -> None:
+        """Terminate worker thread cleanly on application exit."""
+        with self._cond:
+            self._shutdown = True
+            self._start_pending = False
+            self._stop_pending = True
+            self._streaming = False
+            self._cond.notify_all()
+        if not self.wait(4000):
             self.capture.close()
             self.wait(1000)
 
-    def _load_models(self) -> None:
+    def stop(self) -> None:
+        self.shutdown()
+
+    def _load_models(self, force_reload: bool = False) -> None:
         mp_model = (
             self.cfg.resolve(self.cfg.paths.artifacts_dir)
             / "mediapipe_models"
             / "holistic_landmarker.task"
         )
+        if force_reload and self.extractor is not None:
+            self.extractor.close()
+            self.extractor = None
         if self.extractor is None and mp_model.exists():
             self.extractor = HolisticExtractor(
                 model_path=mp_model,
@@ -167,46 +264,95 @@ class InferenceWorker(QThread):
 
         onnx_path = self.cfg.resolve(self.cfg.inference.model_path)
         classes_path = self.cfg.resolve(self.cfg.inference.classes_path)
-        if onnx_path.exists() and classes_path.exists():
+        if (force_reload or self.classifier is None) and onnx_path.exists() and classes_path.exists():
             self.classifier = ONNXGestureClassifier(onnx_path, classes_path)
 
         alpha_onnx = self.cfg.resolve(self.cfg.inference.alphabet_model_path)
         alpha_cls = self.cfg.resolve(self.cfg.inference.alphabet_classes_path)
-        if alpha_onnx.exists() and alpha_cls.exists():
+        if (force_reload or self.alpha_clf is None) and alpha_onnx.exists() and alpha_cls.exists():
             self.alpha_clf = AlphabetClassifier(alpha_onnx, alpha_cls)
 
         prebuilt_path = self.cfg.resolve(self.cfg.inference.prebuilt_gesture_model_path)
+        if force_reload and self.prebuilt_clf is not None:
+            self.prebuilt_clf.close()
+            self.prebuilt_clf = None
         if self.prebuilt_clf is None and prebuilt_path.exists():
             self.prebuilt_clf = PrebuiltGestureClassifier(prebuilt_path)
 
         lip_onnx = self.cfg.resolve(self.cfg.inference.lip_model_path)
         lip_cls = self.cfg.resolve(self.cfg.inference.lip_classes_path)
-        self.lip_tracker = LipActivityTracker(
-            lip_onnx_path=lip_onnx if lip_onnx.exists() else None,
-            lip_classes_path=lip_cls if lip_cls.exists() else None,
-        )
-
-    def run(self) -> None:
-        if not self.capture.open():
-            self.camera_error.emit(
-                f"Camera index {self.cfg.camera.index} not found. Check permissions or config.yaml."
+        if force_reload or self.lip_tracker is None:
+            self.lip_tracker = LipActivityTracker(
+                lip_onnx_path=lip_onnx if lip_onnx.exists() else None,
+                lip_classes_path=lip_cls if lip_cls.exists() else None,
             )
+
+    def _warmup_models(self) -> None:
+        """Run one dummy frame/tensor through loaded models so Start Camera has no cold lag."""
+        dummy_bgr = np.zeros((self.cfg.camera.height, self.cfg.camera.width, 3), dtype=np.uint8)
+        if self.extractor is not None:
+            self.extractor.extract(dummy_bgr, timestamp_ms=int(time.perf_counter() * 1000))
+        if self.prebuilt_clf is not None:
+            self.prebuilt_clf.recognize(dummy_bgr, domain=self._domain, language=self._language)
+        if self.classifier is not None:
+            dummy_seq = np.zeros(
+                (SEQ_LEN, self.cfg.landmarks.engineered_feature_dim), dtype=np.float32
+            )
+            self.classifier.predict_proba(dummy_seq)
+        if self.alpha_clf is not None:
+            dummy_crop = np.zeros((128, 128, 3), dtype=np.uint8)
+            self.alpha_clf.predict(dummy_crop)
+        if self.lip_tracker is not None and self.lip_tracker._onnx_clf is not None:
+            dummy_lip = np.zeros((LIP_SEQ_LEN, LIP_FEATURE_DIM), dtype=np.float32)
+            self.lip_tracker._onnx_clf.predict_proba(dummy_lip)
+
+    def _stream_session(
+        self,
+        gen: int,
+        cam_idx: int,
+        flip_h: bool,
+        collector: GestureSampleCollector,
+    ) -> None:
+        self.capture.camera_index = cam_idx
+        self.capture.flip_horizontal = flip_h
+
+        if not self.capture.open():
+            with self._cond:
+                still_wanted = (
+                    not self._stop_pending
+                    and not self._shutdown
+                    and gen == self._stream_generation
+                )
+            if still_wanted:
+                self.camera_error.emit(
+                    f"Could not open camera index {cam_idx}.\n\n"
+                    "Advice: close other apps using the webcam, check Windows Camera "
+                    "permissions, or select a different camera in Settings."
+                )
             return
 
-        try:
-            self._load_models()
-        except Exception as exc:
-            logger.exception("Model initialization failed")
-            traceback.print_exc()
-            self.camera_error.emit(f"Model initialization error: {exc}")
-            self.capture.close()
-            return
+        with self._cond:
+            if self._stop_pending or self._shutdown or gen != self._stream_generation:
+                self.capture.close()
+                return
 
-        # Reset watchdog AFTER MediaPipe/ONNX initialization so startup latency
-        # never triggers a false 3s timeout on the first frame.
+        if self.extractor is None or self.lip_tracker is None:
+            try:
+                self._load_models()
+                self._warmup_models()
+            except Exception as exc:
+                logger.exception("Model initialization failed")
+                traceback.print_exc()
+                self.capture.close()
+                self.camera_error.emit(f"Model initialization error: {exc}")
+                return
+
         self.capture.reset_watchdog()
+        self.smoother.reset()
+        self.alpha_builder.reset()
+        if self.lip_tracker is not None:
+            self.lip_tracker.reset()
 
-        self._running = True
         seq_buffer: Deque[np.ndarray] = deque(maxlen=SEQ_LEN)
         hand_flags: Deque[bool] = deque(maxlen=SEQ_LEN)
         rec_frames: list[np.ndarray] = []
@@ -227,21 +373,27 @@ class InferenceWorker(QThread):
             "fps": 0.0,
             "latency_ms": 0.0,
             "infer_ms": 0.0,
+            "generation": gen,
         }
 
-        db = SilentSpeakDB(self.cfg.resolve(self.cfg.paths.database_path))
-        collector = GestureSampleCollector(
-            raw_data_dir=self.cfg.resolve(self.cfg.paths.raw_data_dir),
-            vocabulary_path=self.cfg.resolve(self.cfg.paths.vocabulary_path),
-            db=db,
-        )
-
         try:
-            while self._running:
-                if self._reload_requested:
+            while True:
+                with self._cond:
+                    if (
+                        not self._streaming
+                        or self._stop_pending
+                        or self._shutdown
+                        or self._start_pending
+                        or gen != self._stream_generation
+                    ):
+                        break
+                    reload_now = self._reload_requested
                     self._reload_requested = False
+
+                if reload_now:
                     try:
-                        self._load_models()
+                        self._load_models(force_reload=True)
+                        self._warmup_models()
                         self.smoother.reset()
                     except Exception:
                         logger.exception("Model hot-reload failed")
@@ -255,7 +407,8 @@ class InferenceWorker(QThread):
                             self.capture.reset_watchdog()
                             continue
                         self.camera_error.emit(
-                            "No camera frames received after 3 reconnection attempts."
+                            "No camera frames received after 3 reconnection attempts.\n\n"
+                            "Advice: check that your webcam is plugged in and not used by another app."
                         )
                         break
                     self.msleep(15)
@@ -330,7 +483,9 @@ class InferenceWorker(QThread):
                                 last_infer_ms = (time.perf_counter() - t_inf0) * 1000.0
                                 last_status["label"] = f"Letter: {letter}"
                                 last_status["confidence"] = conf
-                                last_status["is_confident"] = conf >= self.alpha_builder.confidence_threshold
+                                last_status["is_confident"] = (
+                                    conf >= self.alpha_builder.confidence_threshold
+                                )
                                 emitted_l = self.alpha_builder.update(letter, conf)
                                 if emitted_l:
                                     self.letter_emitted.emit(emitted_l, conf)
@@ -386,9 +541,7 @@ class InferenceWorker(QThread):
                                             pb.gesture, pb.score, pb.phrase
                                         )
 
-                        self.extractor.draw_landmarks(
-                            rgb, ext, draw_face_subset=False
-                        )
+                        self.extractor.draw_landmarks(rgb, ext, draw_face_subset=False)
 
                     consecutive_errors = 0
                 except Exception:
@@ -403,12 +556,71 @@ class InferenceWorker(QThread):
                 last_status["fps"] = self.capture.measured_fps
                 last_status["latency_ms"] = pipeline_ms
                 last_status["infer_ms"] = last_infer_ms
+                last_status["generation"] = gen
 
                 h, w, ch = rgb.shape
                 qimg = QImage(rgb.data, w, h, ch * w, QImage.Format.Format_RGB888).copy()
+                with self._cond:
+                    if self._stop_pending or self._shutdown or gen != self._stream_generation:
+                        break
                 self.frame_ready.emit(qimg, dict(last_status))
         finally:
-            self._running = False
+            with self._cond:
+                self._streaming = False
+            self.capture.close()
+
+    def run(self) -> None:
+        try:
+            self._load_models()
+            self._warmup_models()
+        except Exception:
+            logger.exception("Background model preload failed")
+
+        db = SilentSpeakDB(self.cfg.resolve(self.cfg.paths.database_path))
+        collector = GestureSampleCollector(
+            raw_data_dir=self.cfg.resolve(self.cfg.paths.raw_data_dir),
+            vocabulary_path=self.cfg.resolve(self.cfg.paths.vocabulary_path),
+            db=db,
+        )
+
+        try:
+            while True:
+                with self._cond:
+                    while (
+                        not self._start_pending
+                        and not self._reload_requested
+                        and not self._shutdown
+                    ):
+                        self._cond.wait()
+                    if self._shutdown:
+                        break
+                    reload_now = self._reload_requested
+                    self._reload_requested = False
+                    start_now = self._start_pending
+                    if start_now:
+                        self._start_pending = False
+                        self._stop_pending = False
+                        self._streaming = True
+                        gen = self._stream_generation
+                        cam_idx = self._camera_index
+                        flip_h = self._flip_horizontal
+                    else:
+                        gen = self._stream_generation
+                        cam_idx = self._camera_index
+                        flip_h = self._flip_horizontal
+
+                if reload_now:
+                    try:
+                        self._load_models(force_reload=True)
+                        self._warmup_models()
+                        self.smoother.reset()
+                    except Exception:
+                        logger.exception("Model hot-reload failed")
+                        traceback.print_exc()
+
+                if start_now:
+                    self._stream_session(gen, cam_idx, flip_h, collector)
+        finally:
             self.capture.close()
             if self.extractor is not None:
                 self.extractor.close()
@@ -489,13 +701,19 @@ class SilentSpeakWindow(QMainWindow):
         # Load persistent user settings from %APPDATA%/SilentSpeak/settings.json
         self._user_settings: UserSettings = load_user_settings(self.cfg)
         self._text_scale: int = self._user_settings.text_scale_pct
-        self._high_contrast: bool = self._user_settings.high_contrast
+        self._theme_choice: str = self._user_settings.theme
+        self._keyboard_nav: bool = False
+        self._is_recording_active: bool = False
 
         self._worker: Optional[InferenceWorker] = None
         self._camera_active: bool = False
+        self._camera_starting: bool = False
+        self._stream_generation: int = 0
+        self._cached_cameras: Optional[list[tuple[str, int]]] = None
+        self._cached_voices: Optional[list[str]] = None
         self._live_mode_choice: str = "Auto"
         self._active_mode: str = self._user_settings.translation_mode
-        self._active_settings_dlg: Optional[SettingsDialog] = None
+        self._settings_return_page: Optional[QWidget] = None
         self._confidence_threshold: float = float(self.cfg.inference.confidence_threshold)
         self._bg_worker: Optional[BackgroundTaskWorker] = None
         self._session_id: Optional[int] = None
@@ -528,6 +746,9 @@ class SilentSpeakWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
+            hints = app.styleHints()
+            if hasattr(hints, "colorSchemeChanged"):
+                hints.colorSchemeChanged.connect(self._on_system_color_scheme_changed)
 
         # First-run 3-step onboarding overlay
         if not self._user_settings.onboarding_done:
@@ -551,8 +772,52 @@ class SilentSpeakWindow(QMainWindow):
         self._rec_countdown_timer.setInterval(1000)
         self._rec_countdown_timer.timeout.connect(self._on_countdown_tick)
 
+        self._camera_start_timer = QTimer(self)
+        self._camera_start_timer.setSingleShot(True)
+        self._camera_start_timer.setInterval(10000)
+        self._camera_start_timer.timeout.connect(self._on_camera_start_timeout)
+
+        # Preload & warm up models and cache camera/voice lists in background at launch
+        self._init_worker()
+        self._device_worker = DeviceCacheWorker(self)
+        self._device_worker.devices_ready.connect(self._on_devices_cached)
+        self._device_worker.start()
+
+    def _init_worker(self) -> None:
+        self._worker = InferenceWorker(self.cfg, mode=self._active_mode)
+        self._worker.set_context(
+            self.sentence_builder.domain, self.sentence_builder.language
+        )
+        self._worker.set_confidence_threshold(self._confidence_threshold)
+        self._worker.frame_ready.connect(self._on_frame)
+        self._worker.gesture_emitted.connect(self._on_gesture_emitted)
+        self._worker.letter_emitted.connect(self._on_letter_emitted)
+        self._worker.prebuilt_emitted.connect(self._on_prebuilt_emitted)
+        self._worker.camera_error.connect(self._on_camera_error)
+        self._worker.sample_recorded.connect(self._on_sample_recorded)
+        self._worker.record_progress.connect(self._on_record_progress)
+        self._worker.record_status.connect(self.rec_status_lbl.setText)
+        self._worker.start()
+
+    def _on_devices_cached(
+        self, cameras: list[tuple[str, int]], voices: list[str]
+    ) -> None:
+        self._cached_cameras = cameras
+        self._cached_voices = voices
+        if hasattr(self, "settings_tab"):
+            self.settings_tab.set_devices(
+                cameras,
+                voices,
+                current_camera_index=self._user_settings.camera_index,
+                current_voice=self._user_settings.tts_voice,
+            )
+
     def _current_tokens(self):
-        return HIGH_CONTRAST_TOKENS if self._high_contrast else DARK_TOKENS
+        return resolve_theme_tokens(self._theme_choice)
+
+    def _on_system_color_scheme_changed(self, *_args) -> None:
+        if self._theme_choice == "System":
+            self._apply_theme()
 
     def _apply_theme(self) -> None:
         tokens = self._current_tokens()
@@ -567,15 +832,40 @@ class SilentSpeakWindow(QMainWindow):
                 f"background-color: {tokens.video_bg}; border: 1px solid {tokens.border}; "
                 f"border-radius: 10px; color: {tokens.text_muted};"
             )
-        if self._active_settings_dlg is not None:
-            self._active_settings_dlg.setStyleSheet(qss)
+        if hasattr(self, "rec_indicator_lbl"):
+            self._set_rec_indicator(self._is_recording_active)
 
     def _speak_directory_word(self, word: str) -> None:
         self.tts.set_language(self.sentence_builder.language)
         self.tts.speak(word, force=True)
 
+    def _build_settings_tab(self) -> SettingsPage:
+        page = SettingsPage(
+            settings=self._user_settings,
+            app_name=self.cfg.app.name,
+            app_version=self.cfg.app.version,
+            cached_cameras=self._cached_cameras,
+            cached_voices=self._cached_voices,
+        )
+        page.back_requested.connect(self._leave_settings_page)
+        page.text_scale_changed.connect(self._on_text_scale_changed)
+        page.theme_changed.connect(self._on_theme_changed)
+        # CONNECTS TO EXISTING BACKEND: self.tts.set_rate & self.tts.set_volume
+        page.voice_rate_changed.connect(self._on_voice_rate_changed)
+        page.voice_volume_changed.connect(self._on_voice_volume_changed)
+        page.voice_name_changed.connect(self._on_voice_name_changed)
+        page.test_voice_requested.connect(self._test_voice)
+        # CONNECTS TO EXISTING BACKEND: self._on_mode_changed
+        page.translation_mode_changed.connect(self._on_mode_changed)
+        # CONNECTS TO EXISTING BACKEND: self.cfg.camera (used by InferenceWorker)
+        page.camera_index_changed.connect(self._on_camera_index_changed)
+        page.mirror_camera_changed.connect(self._on_mirror_camera_changed)
+        page.reset_defaults_requested.connect(self._reset_settings_to_defaults)
+        page.open_admin_requested.connect(self._on_lock_icon_clicked)
+        return page
+
     def _build_ui(self) -> None:
-        # Use QStackedWidget so Admin is NOT a visible tab
+        # Use QStackedWidget so Settings & Admin are full pages (not popups/tabs)
         self.tabs = QStackedWidget()
         self.setCentralWidget(self.tabs)
 
@@ -589,10 +879,12 @@ class SilentSpeakWindow(QMainWindow):
         self.directory_tab.back_requested.connect(
             lambda: self.tabs.setCurrentWidget(self.live_tab)
         )
+        self.settings_tab = self._build_settings_tab()
         self.admin_tab = self._build_admin_tab()
 
         self.tabs.addWidget(self.live_tab)
         self.tabs.addWidget(self.directory_tab)
+        self.tabs.addWidget(self.settings_tab)
         self.tabs.addWidget(self.admin_tab)
         self.tabs.setCurrentWidget(self.live_tab)
 
@@ -608,37 +900,23 @@ class SilentSpeakWindow(QMainWindow):
         )
         self.tabs.setCurrentWidget(self.directory_tab)
 
-    def _open_settings_dialog(self) -> None:
-        dlg = SettingsDialog(
-            settings=self._user_settings,
-            app_name=self.cfg.app.name,
-            app_version=self.cfg.app.version,
-            parent=self,
-        )
-        dlg.setStyleSheet(self.styleSheet())
-        dlg.text_scale_changed.connect(self._on_text_scale_changed)
-        dlg.high_contrast_changed.connect(self._on_high_contrast_changed)
-        # CONNECTS TO EXISTING BACKEND: self.tts.set_rate & self.tts.set_volume
-        dlg.voice_rate_changed.connect(self._on_voice_rate_changed)
-        dlg.voice_volume_changed.connect(self._on_voice_volume_changed)
-        dlg.voice_name_changed.connect(self._on_voice_name_changed)
-        dlg.test_voice_requested.connect(self._test_voice)
-        # CONNECTS TO EXISTING BACKEND: self._on_mode_changed
-        dlg.translation_mode_changed.connect(self._on_mode_changed)
-        # CONNECTS TO EXISTING BACKEND: self.cfg.camera (used by InferenceWorker)
-        dlg.camera_index_changed.connect(self._on_camera_index_changed)
-        dlg.mirror_camera_changed.connect(self._on_mirror_camera_changed)
-        dlg.reset_defaults_requested.connect(self._reset_settings_to_defaults)
-        dlg.open_admin_requested.connect(
-            lambda: QTimer.singleShot(0, self._on_lock_icon_clicked)
-        )
+    def _open_settings_page(self) -> None:
+        cur = self.tabs.currentWidget()
+        if cur is not self.settings_tab:
+            self._settings_return_page = cur
+        self.tabs.setCurrentWidget(self.settings_tab)
+        self.settings_tab.load_from_settings(self._user_settings)
 
-        self._active_settings_dlg = dlg
-        try:
-            dlg.exec()
-            self._persist_settings()
-        finally:
-            self._active_settings_dlg = None
+    def _leave_settings_page(self) -> None:
+        target = self._settings_return_page
+        if (
+            target is None
+            or target is self.settings_tab
+            or self.tabs.indexOf(target) < 0
+            or (target is self.admin_tab and not self._admin_unlocked)
+        ):
+            target = self.live_tab
+        self.tabs.setCurrentWidget(target)
 
     def _build_live_tab(self) -> QWidget:
         """Build Page 1: Live Translation (focused controls, fits cleanly at 1280x720)."""
@@ -680,11 +958,11 @@ class SilentSpeakWindow(QMainWindow):
         self.directory_btn.clicked.connect(lambda: self._open_sign_directory(focus_current=False))
 
         self.open_settings_btn = QPushButton("⚙")
-        self.open_settings_btn.setObjectName("GhostBtn")
+        self.open_settings_btn.setObjectName("IconGhostBtn")
         self.open_settings_btn.setMinimumSize(44, 44)
         self.open_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_settings_btn.setToolTip("Settings (Text size, High Contrast, Voice, Mode, Camera)")
-        self.open_settings_btn.clicked.connect(self._open_settings_dialog)
+        self.open_settings_btn.setToolTip("Settings (Theme, Text size, Voice, Mode, Camera)")
+        self.open_settings_btn.clicked.connect(self._open_settings_page)
 
         self.help_btn = QPushButton("?  Help")
         self.help_btn.setObjectName("GhostBtn")
@@ -694,7 +972,7 @@ class SilentSpeakWindow(QMainWindow):
         self.help_btn.clicked.connect(lambda: self.onboarding_overlay.reset_and_show())
 
         self.admin_lock_btn = QPushButton("🔒")
-        self.admin_lock_btn.setObjectName("GhostBtn")
+        self.admin_lock_btn.setObjectName("IconGhostBtn")
         self.admin_lock_btn.setMinimumSize(44, 44)
         self.admin_lock_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.admin_lock_btn.setToolTip("Admin & Developer Tools (PIN protected)")
@@ -1349,64 +1627,99 @@ class SilentSpeakWindow(QMainWindow):
             self.setTabOrder(first, second)
 
     def eventFilter(self, obj, event) -> bool:  # type: ignore[override]
-        """Global keyboard shortcuts & Admin auto-lock activity tracking."""
+        """Global keyboard shortcuts, keyboard-only focus outlines, and Admin auto-lock."""
+        etype = event.type()
         if (
             self._admin_unlocked
-            and event.type() in (QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress)
+            and etype in (QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress)
         ):
             self._admin_idle_timer.start(self._admin_idle_timeout_ms)
 
-        if (
-            event.type() == QEvent.Type.KeyPress
-            and self.isActiveWindow()
-            and self.tabs.currentWidget() is self.live_tab
-            and self._active_settings_dlg is None
-        ):
+        if etype == QEvent.Type.KeyPress:
+            if event.key() in (
+                Qt.Key.Key_Tab,
+                Qt.Key.Key_Backtab,
+                Qt.Key.Key_Left,
+                Qt.Key.Key_Right,
+                Qt.Key.Key_Up,
+                Qt.Key.Key_Down,
+            ):
+                self._keyboard_nav = True
+        elif etype == QEvent.Type.MouseButtonPress:
+            self._keyboard_nav = False
+        elif etype == QEvent.Type.FocusIn and isinstance(obj, QWidget):
+            reason = event.reason()
+            kb_reasons = (
+                Qt.FocusReason.TabFocusReason,
+                Qt.FocusReason.BacktabFocusReason,
+                Qt.FocusReason.ShortcutFocusReason,
+            )
+            is_kb = reason in kb_reasons or (
+                reason == Qt.FocusReason.OtherFocusReason and self._keyboard_nav
+            )
+            if obj.property("kbFocus") != is_kb:
+                obj.setProperty("kbFocus", is_kb)
+                obj.style().unpolish(obj)
+                obj.style().polish(obj)
+        elif etype == QEvent.Type.FocusOut and isinstance(obj, QWidget):
+            if obj.property("kbFocus"):
+                obj.setProperty("kbFocus", False)
+                obj.style().unpolish(obj)
+                obj.style().polish(obj)
+
+        if etype == QEvent.Type.KeyPress and self.isActiveWindow():
             focus_w = QApplication.focusWidget()
-            if isinstance(focus_w, (QLineEdit, QSpinBox, QComboBox, QAbstractItemView)):
-                if event.key() == Qt.Key.Key_Escape and isinstance(
-                    focus_w, (QLineEdit, QSpinBox)
-                ):
-                    focus_w.clearFocus()
+            is_typing_field = isinstance(
+                focus_w, (QLineEdit, QSpinBox, QAbstractItemView)
+            ) or (isinstance(focus_w, QComboBox) and focus_w.view().isVisible())
+            if is_typing_field:
+                return super().eventFilter(obj, event)
+
+            cur_tab = self.tabs.currentWidget()
+            if cur_tab is self.settings_tab:
+                if event.key() == Qt.Key.Key_Escape:
+                    self._leave_settings_page()
                     return True
                 return super().eventFilter(obj, event)
 
-            if self.onboarding_overlay.isVisible():
+            if cur_tab is self.live_tab:
+                if self.onboarding_overlay.isVisible():
+                    key = event.key()
+                    if key == Qt.Key.Key_Escape:
+                        self.onboarding_overlay._finish()
+                        return True
+                    if key == Qt.Key.Key_Left:
+                        self.onboarding_overlay._prev_step()
+                        return True
+                    if key in (Qt.Key.Key_Right, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                        self.onboarding_overlay._next_step()
+                        return True
+                    return super().eventFilter(obj, event)
+
                 key = event.key()
+                if key == Qt.Key.Key_Space:
+                    if (
+                        isinstance(focus_w, QPushButton)
+                        and focus_w not in (self.start_btn, self.camera_surface.empty_start_btn)
+                    ):
+                        return super().eventFilter(obj, event)
+                    if not self._camera_starting:
+                        self._toggle_camera()
+                    return True
+                if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    if (
+                        isinstance(focus_w, QPushButton)
+                        and focus_w is not self.speak_now_btn
+                    ):
+                        return super().eventFilter(obj, event)
+                    self._speak_current_output()
+                    return True
+                if key == Qt.Key.Key_Backspace:
+                    self._alpha_backspace()
+                    return True
                 if key == Qt.Key.Key_Escape:
-                    self.onboarding_overlay._finish()
+                    self._clear_captions()
                     return True
-                if key == Qt.Key.Key_Left:
-                    self.onboarding_overlay._prev_step()
-                    return True
-                if key in (Qt.Key.Key_Right, Qt.Key.Key_Return, Qt.Key.Key_Enter):
-                    self.onboarding_overlay._next_step()
-                    return True
-                return super().eventFilter(obj, event)
-
-            key = event.key()
-            if key == Qt.Key.Key_Space:
-                if (
-                    isinstance(focus_w, QPushButton)
-                    and focus_w not in (self.start_btn, self.camera_surface.empty_start_btn)
-                ):
-                    return super().eventFilter(obj, event)
-                self._toggle_camera()
-                return True
-            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-                if (
-                    isinstance(focus_w, QPushButton)
-                    and focus_w is not self.speak_now_btn
-                ):
-                    return super().eventFilter(obj, event)
-                self._speak_current_output()
-                return True
-            if key == Qt.Key.Key_Backspace:
-                self._alpha_backspace()
-                return True
-            if key == Qt.Key.Key_Escape:
-                self._clear_captions()
-                return True
 
         return super().eventFilter(obj, event)
 
@@ -1455,9 +1768,11 @@ class SilentSpeakWindow(QMainWindow):
         self._apply_theme()
         self._persist_settings()
 
-    def _on_high_contrast_changed(self, enabled: bool) -> None:
-        self._high_contrast = bool(enabled)
-        self._user_settings.high_contrast = self._high_contrast
+    def _on_theme_changed(self, theme_choice: str) -> None:
+        self._theme_choice = (
+            theme_choice if theme_choice in ("Dark", "Light", "System") else "Dark"
+        )
+        self._user_settings.theme = self._theme_choice
         self._apply_theme()
         self._persist_settings()
 
@@ -1487,22 +1802,22 @@ class SilentSpeakWindow(QMainWindow):
         self._user_settings.camera_index = int(cam_idx)
         self.cfg.camera.index = int(cam_idx)
         self._persist_settings()
-        if self._worker is not None and self._worker.isRunning():
+        if self._camera_active or self._camera_starting:
             self._start_camera()
 
     def _on_mirror_camera_changed(self, mirror: bool) -> None:
         self._user_settings.mirror_camera = bool(mirror)
         self.cfg.camera.flip_horizontal = bool(mirror)
         self._persist_settings()
-        if self._worker is not None and self._worker.isRunning():
-            self._start_camera()
+        if self._worker is not None:
+            self._worker.set_flip_horizontal(bool(mirror))
 
     def _reset_settings_to_defaults(self) -> None:
         onboarding_done = self._user_settings.onboarding_done
         self._user_settings = UserSettings.from_config(self.cfg)
         self._user_settings.onboarding_done = onboarding_done
         self._text_scale = self._user_settings.text_scale_pct
-        self._high_contrast = self._user_settings.high_contrast
+        self._theme_choice = self._user_settings.theme
         self.tts.set_rate(self._user_settings.tts_rate)
         self.tts.set_volume(self._user_settings.tts_volume / 100.0)
         self.tts.set_voice(self._user_settings.tts_voice)
@@ -1512,8 +1827,8 @@ class SilentSpeakWindow(QMainWindow):
             self._active_mode = self._user_settings.translation_mode
             if self._worker is not None:
                 self._worker.set_mode(self._active_mode)
-        if self._active_settings_dlg is not None:
-            self._active_settings_dlg.load_from_settings(self._user_settings)
+        if hasattr(self, "settings_tab"):
+            self.settings_tab.load_from_settings(self._user_settings)
         self._apply_theme()
         self._persist_settings()
 
@@ -1594,21 +1909,68 @@ class SilentSpeakWindow(QMainWindow):
     # ------------------------------------------------------------------
     # Camera & Inference Backend Wiring (existing function names preserved)
     # ------------------------------------------------------------------
+    def _apply_camera_ui_state(self, state: str) -> None:
+        """Synchronize Start/Stop buttons and offline badge for idle, starting, or running."""
+        configs = {
+            "idle": (
+                True,
+                "▶  Start Camera",
+                "PrimaryBtn",
+                "",
+                "● Camera idle  ·  100% Offline",
+                "OfflineBadgeIdle",
+            ),
+            "starting": (
+                False,
+                "⏳  Starting camera…",
+                "PrimaryBtn",
+                "",
+                "⏳ Starting camera…  ·  100% Offline",
+                "OfflineBadgeIdle",
+            ),
+            "running": (
+                True,
+                "■  Stop Camera",
+                "DangerBtn",
+                "DangerBtn",
+                "✓ Camera active  ·  100% Offline",
+                "OfflineBadgeActive",
+            ),
+        }
+        enabled, btn_text, start_obj, admin_obj, badge_text, badge_obj = configs[state]
+        for btn, obj_name in ((self.start_btn, start_obj), (self.admin_cam_btn, admin_obj)):
+            btn.setEnabled(enabled)
+            btn.setText(btn_text)
+            btn.setObjectName(obj_name)
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+        self.privacy_banner.setText(badge_text)
+        self.privacy_banner.setObjectName(badge_obj)
+        self.privacy_banner.style().unpolish(self.privacy_banner)
+        self.privacy_banner.style().polish(self.privacy_banner)
+
     def _toggle_camera(self) -> None:
-        if self._worker is not None and self._worker.isRunning():
+        if self._camera_starting:
+            return
+        if self._camera_active:
             self._stop_camera()
         else:
             self._start_camera()
 
     def _start_camera(self, pending_record: Optional[dict] = None) -> None:
-        if self._worker is not None and self._worker.isRunning():
+        if self._camera_active or self._camera_starting:
             self._stop_camera()
-        self._camera_active = True
+
+        if self._worker is None or not self._worker.isRunning():
+            self._init_worker()
+        assert self._worker is not None
+
+        self._stream_generation += 1
+        gen = self._stream_generation
+        self._camera_starting = True
+        self._camera_active = False
         self._low_fps_since = None
-        self._worker = InferenceWorker(self.cfg, mode=self._active_mode)
-        self._worker.set_context(
-            self.sentence_builder.domain, self.sentence_builder.language
-        )
+
         if pending_record is not None:
             self._worker.request_record_sample(
                 pending_record["label"],
@@ -1617,32 +1979,21 @@ class SilentSpeakWindow(QMainWindow):
                 pending_record["phrase"],
                 count=pending_record.get("count", 1),
             )
-        self._worker.set_confidence_threshold(self._confidence_threshold)
-        self._worker.frame_ready.connect(self._on_frame)
-        self._worker.gesture_emitted.connect(self._on_gesture_emitted)
-        self._worker.letter_emitted.connect(self._on_letter_emitted)
-        self._worker.prebuilt_emitted.connect(self._on_prebuilt_emitted)
-        self._worker.camera_error.connect(self._on_camera_error)
-        self._worker.sample_recorded.connect(self._on_sample_recorded)
-        self._worker.record_progress.connect(self._on_record_progress)
-        self._worker.record_status.connect(self.rec_status_lbl.setText)
-        self._worker.start()
 
-        self.start_btn.setText("■  Stop Camera")
-        self.start_btn.setObjectName("DangerBtn")
-        self.start_btn.style().unpolish(self.start_btn)
-        self.start_btn.style().polish(self.start_btn)
-        self.admin_cam_btn.setText("■  Stop Camera")
-        self.admin_cam_btn.setObjectName("DangerBtn")
-        self.admin_cam_btn.style().unpolish(self.admin_cam_btn)
-        self.admin_cam_btn.style().polish(self.admin_cam_btn)
+        self._apply_camera_ui_state("starting")
+        self.camera_surface.set_starting()
+        self.detected_sign_lbl.setText("Starting camera…")
 
-        self.camera_surface.set_running()
-        self.detected_sign_lbl.setText("Listening...")
-        self.privacy_banner.setText("✓ Camera active  ·  100% Offline")
-        self.privacy_banner.setObjectName("OfflineBadgeActive")
-        self.privacy_banner.style().unpolish(self.privacy_banner)
-        self.privacy_banner.style().polish(self.privacy_banner)
+        self._camera_start_timer.start(10000)
+        self._worker.request_start(
+            camera_index=self.cfg.camera.index,
+            flip_horizontal=self.cfg.camera.flip_horizontal,
+            mode=self._active_mode,
+            domain=self.sentence_builder.domain,
+            language=self.sentence_builder.language,
+            threshold=self._confidence_threshold,
+            generation=gen,
+        )
 
         if self.logging_chk.isChecked():
             self._session_id = self.db.start_session(
@@ -1650,33 +2001,32 @@ class SilentSpeakWindow(QMainWindow):
                 model_id=self.db.get_latest_model_id(),
             )
 
+    def _on_camera_start_timeout(self) -> None:
+        if not self._camera_starting:
+            return
+        idx = self.cfg.camera.index
+        self._stop_camera()
+        msg = (
+            f"Camera index {idx} did not respond within 10 seconds.\n\n"
+            "Advice: close other apps using the webcam (Zoom, Teams, browser), "
+            "check Windows Camera privacy permissions, or choose a different camera in Settings."
+        )
+        self.camera_surface.set_error_state(msg)
+        QMessageBox.warning(self, "Camera Alert", msg)
+
     def _stop_camera(self) -> None:
+        self._camera_start_timer.stop()
+        self._camera_starting = False
         self._camera_active = False
+        self._stream_generation += 1
         self._low_fps_since = None
         if self._worker is not None:
-            try:
-                self._worker.frame_ready.disconnect(self._on_frame)
-            except (TypeError, RuntimeError):
-                pass
-            self._worker.stop()
-            self._worker = None
+            self._worker.stop_stream()
         if self._session_id is not None and self._latencies:
             self.db.update_session_latency(self._session_id, float(np.mean(self._latencies)))
         self._session_id = None
 
-        self.start_btn.setText("▶  Start Camera")
-        self.start_btn.setObjectName("PrimaryBtn")
-        self.start_btn.style().unpolish(self.start_btn)
-        self.start_btn.style().polish(self.start_btn)
-        self.admin_cam_btn.setText("▶  Start Camera")
-        self.admin_cam_btn.setObjectName("")
-        self.admin_cam_btn.style().unpolish(self.admin_cam_btn)
-        self.admin_cam_btn.style().polish(self.admin_cam_btn)
-
-        self.privacy_banner.setText("● Camera idle  ·  100% Offline")
-        self.privacy_banner.setObjectName("OfflineBadgeIdle")
-        self.privacy_banner.style().unpolish(self.privacy_banner)
-        self.privacy_banner.style().polish(self.privacy_banner)
+        self._apply_camera_ui_state("idle")
 
         # Reset ONLY video area, live status chips, and confidence display
         # (preserve translated sentence and recent phrase history).
@@ -1708,8 +2058,17 @@ class SilentSpeakWindow(QMainWindow):
         return total / 9.0
 
     def _on_frame(self, qimg: QImage, status: dict) -> None:
-        if not self._camera_active or self._worker is None:
+        if (not self._camera_active and not self._camera_starting) or self._worker is None:
             return
+        if status.get("generation") != self._stream_generation:
+            return
+        if self._camera_starting:
+            self._camera_start_timer.stop()
+            self._camera_starting = False
+            self._camera_active = True
+            self._apply_camera_ui_state("running")
+            self.camera_surface.set_running()
+            self.detected_sign_lbl.setText("Listening...")
         raw_pix = QPixmap.fromImage(qimg)
         current_tab = self.tabs.currentWidget() if hasattr(self, "tabs") else None
         if current_tab is self.live_tab or current_tab is None:
@@ -2021,17 +2380,19 @@ class SilentSpeakWindow(QMainWindow):
             dlg.exec()
 
     def _set_rec_indicator(self, recording: bool) -> None:
+        self._is_recording_active = bool(recording)
+        tokens = self._current_tokens()
         if recording:
             self.rec_indicator_lbl.setText("● REC")
             self.rec_indicator_lbl.setStyleSheet(
-                "color: #FF5555; font-weight: 800; font-size: 13px; "
-                "padding: 4px 10px; border-radius: 6px; "
-                "background-color: rgba(255, 85, 85, 0.16); border: 1px solid #FF5555;"
+                f"color: {tokens.danger_text}; font-weight: 800; font-size: 13px; "
+                f"padding: 4px 10px; border-radius: 6px; "
+                f"background-color: {tokens.danger_bg}; border: 1px solid {tokens.danger};"
             )
         else:
-            self.rec_indicator_lbl.setText("STANDBY")
+            self.rec_indicator_lbl.setText("● STANDBY")
             self.rec_indicator_lbl.setStyleSheet(
-                "color: #9AA7B8; font-weight: 700; font-size: 12px; padding: 4px 8px;"
+                f"color: {tokens.text_muted}; font-weight: 700; font-size: 12px; padding: 4px 8px;"
             )
 
     def _update_collector_sample_count(self) -> None:
@@ -2077,7 +2438,7 @@ class SilentSpeakWindow(QMainWindow):
             "phrase": phrase,
             "count": count,
         }
-        if self._worker is None or not self._worker.isRunning():
+        if not (self._camera_active or self._camera_starting):
             self.rec_status_lbl.setText(f"Starting camera for '{label}'...")
             self._start_camera()
         self._rec_countdown_left = 3
@@ -2111,7 +2472,9 @@ class SilentSpeakWindow(QMainWindow):
         self._rec_countdown_timer.stop()
         pending = self._rec_pending
         self._rec_pending = None
-        if not pending or self._worker is None or not self._worker.isRunning():
+        if not pending or self._worker is None or not (
+            self._camera_active or self._camera_starting
+        ):
             self._set_rec_indicator(False)
             self.cancel_rec_btn.setVisible(False)
             self.rec_status_lbl.setText("Recording cancelled (camera not running).")
@@ -2290,7 +2653,20 @@ class SilentSpeakWindow(QMainWindow):
         self.ram_lbl.setText(f"{mem_mb:.0f} MB / {cpu_pct:.0f}%")
 
     def closeEvent(self, event) -> None:  # type: ignore[override]
+        app = QApplication.instance()
+        if app is not None:
+            hints = app.styleHints()
+            if hasattr(hints, "colorSchemeChanged"):
+                try:
+                    hints.colorSchemeChanged.disconnect(self._on_system_color_scheme_changed)
+                except (TypeError, RuntimeError):
+                    pass
         self._stop_camera()
+        if self._worker is not None:
+            self._worker.shutdown()
+            self._worker = None
+        if hasattr(self, "_device_worker") and self._device_worker.isRunning():
+            self._device_worker.wait(2000)
         if self._bg_worker is not None and self._bg_worker.isRunning():
             self._bg_worker.wait(2000)
         self.tts.shutdown()

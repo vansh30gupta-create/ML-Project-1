@@ -56,9 +56,15 @@ class WebcamCapture:
             return False
 
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
-        cap.set(cv2.CAP_PROP_FPS, self.fps)
+        cur_w = int(round(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0))
+        cur_h = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0))
+        if cur_w != self.width:
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+        if cur_h != self.height:
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+        cur_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+        if cur_fps > 0.0 and abs(cur_fps - self.fps) > 1.0:
+            cap.set(cv2.CAP_PROP_FPS, self.fps)
 
         # Warmup read to verify DirectShow stream actually delivers frames
         warm_ok = False

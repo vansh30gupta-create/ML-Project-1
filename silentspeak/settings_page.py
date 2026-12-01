@@ -1,11 +1,11 @@
-"""Accessible modal Settings dialog for SilentSpeak (Appearance, Voice, Mode, Camera, About)."""
+"""Full-page accessible Settings view for SilentSpeak (Appearance, Voice, Mode, Camera, About)."""
 
 from typing import List, Optional, Tuple
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QFont, QGuiApplication
+from PyQt6.QtCore import QEvent, Qt, pyqtSignal
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
+    QBoxLayout,
     QComboBox,
-    QDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -59,11 +59,12 @@ def _enumerate_local_voices() -> List[str]:
     return voices
 
 
-class SettingsDialog(QDialog):
-    """Modal Settings dialog with live preview, global font scaling, and persistent storage."""
+class SettingsPage(QWidget):
+    """Full-page responsive Settings view with live preview and persistent storage."""
 
+    back_requested = pyqtSignal()
     text_scale_changed = pyqtSignal(int)
-    high_contrast_changed = pyqtSignal(bool)
+    theme_changed = pyqtSignal(str)
     voice_rate_changed = pyqtSignal(int)
     voice_volume_changed = pyqtSignal(int)
     voice_name_changed = pyqtSignal(str)
@@ -74,10 +75,16 @@ class SettingsDialog(QDialog):
     reset_defaults_requested = pyqtSignal()
     open_admin_requested = pyqtSignal()
 
+    THEME_OPTIONS: List[Tuple[str, str]] = [
+        ("🌙 Dark", "Dark"),
+        ("☀ Light", "Light"),
+        ("🖥 System", "System"),
+    ]
+
     PRESETS: List[Tuple[str, int]] = [
-        ("Small (85%)", 85),
-        ("Normal (100%)", 100),
-        ("Large (125%)", 125),
+        ("Small", 85),
+        ("Normal", 100),
+        ("Large", 125),
     ]
 
     def __init__(
@@ -86,119 +93,138 @@ class SettingsDialog(QDialog):
         app_name: str = "SilentSpeak",
         app_version: str = "1.1.0",
         parent: Optional[QWidget] = None,
+        cached_cameras: Optional[List[Tuple[str, int]]] = None,
+        cached_voices: Optional[List[str]] = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(f"{app_name} — Settings")
-        self.setModal(True)
-        self.setWindowFlags(
-            self.windowFlags()
-            | Qt.WindowType.WindowMaximizeButtonHint
-            | Qt.WindowType.WindowCloseButtonHint
-        )
-        self.setMinimumSize(760, 540)
-        target_w, target_h = 1032, 768
-        screen = QGuiApplication.primaryScreen()
-        if screen is not None:
-            avail = screen.availableGeometry()
-            if avail.width() > 0 and avail.height() > 0:
-                target_w = min(target_w, max(760, avail.width() - 48))
-                target_h = min(target_h, max(540, avail.height() - 48))
-        self.resize(target_w, target_h)
         self._app_name = app_name
         self._app_version = app_version
+        self._cached_cameras = cached_cameras if cached_cameras is not None else [
+            ("Camera 0 (Default)", 0)
+        ]
+        self._cached_voices = (
+            cached_voices if cached_voices is not None else ["Auto (Match Active Language)"]
+        )
+        self._text_scale: int = settings.text_scale_pct
+        self._is_two_col: Optional[bool] = None
         self._syncing = False
         self._build_ui()
         self.load_from_settings(settings)
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(16, 16, 16, 16)
-        outer.setSpacing(12)
+        outer.setContentsMargins(16, 10, 16, 12)
+        outer.setSpacing(10)
 
+        # Header Row (aligned with Sign Directory & Admin pages)
         header = QHBoxLayout()
+        header.setSpacing(10)
+
+        self.back_btn = QPushButton("←  Back")
+        self.back_btn.setObjectName("GhostBtn")
+        self.back_btn.setMinimumHeight(40)
+        self.back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.back_btn.setToolTip("Return to previous page (Shortcut: Esc)")
+        self.back_btn.clicked.connect(self.back_requested.emit)
+        header.addWidget(self.back_btn)
+
         title_col = QVBoxLayout()
-        title_col.setSpacing(2)
+        title_col.setSpacing(1)
         page_title = QLabel("Settings")
         page_title.setObjectName("SectionTitle")
         page_sub = QLabel(
             "Changes apply right away and are saved automatically for your next session."
         )
         page_sub.setObjectName("SecondaryText")
+        page_sub.setWordWrap(True)
         title_col.addWidget(page_title)
         title_col.addWidget(page_sub)
         header.addLayout(title_col, 1)
-
-        self.max_btn = QPushButton("⛶  Maximize")
-        self.max_btn.setObjectName("GhostBtn")
-        self.max_btn.setMinimumHeight(44)
-        self.max_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.max_btn.setToolTip("Maximize or restore the Settings window")
-        self.max_btn.clicked.connect(self._toggle_maximize)
-        header.addWidget(self.max_btn)
-
-        self.reset_btn = QPushButton("↺  Reset to Defaults")
-        self.reset_btn.setMinimumHeight(44)
-        self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.reset_btn.setToolTip("Restore all settings to their recommended defaults")
-        self.reset_btn.clicked.connect(self._confirm_reset)
-        header.addWidget(self.reset_btn)
         outer.addLayout(header)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
-        host = QWidget()
-        root = QVBoxLayout(host)
-        root.setContentsMargins(2, 2, 8, 2)
-        root.setSpacing(14)
+        self._host = QWidget()
+        self._host_layout = QVBoxLayout(self._host)
+        self._host_layout.setContentsMargins(2, 2, 2, 6)
+        self._host_layout.setSpacing(10)
 
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(14)
-        grid.setVerticalSpacing(14)
+        self._grid = QGridLayout()
+        self._grid.setHorizontalSpacing(12)
+        self._grid.setVerticalSpacing(10)
 
-        # 1. Appearance Card
-        app_card = QFrame()
-        app_card.setObjectName("Card")
-        app_card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        app_layout = QVBoxLayout(app_card)
-        app_layout.setContentsMargins(16, 16, 16, 16)
-        app_layout.setSpacing(12)
+        # 1. Appearance Card (Left Column, Row 0)
+        self.app_card = QFrame()
+        self.app_card.setObjectName("Card")
+        self.app_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        app_layout = QVBoxLayout(self.app_card)
+        app_layout.setContentsMargins(14, 12, 14, 12)
+        app_layout.setSpacing(8)
 
         app_head = QLabel("Appearance")
         app_head.setObjectName("SectionTitle")
         app_layout.addWidget(app_head)
 
-        ts_lbl = QLabel("Text Size (applies across the whole app)")
+        theme_lbl = QLabel("Theme")
+        theme_lbl.setObjectName("SecondaryText")
+        app_layout.addWidget(theme_lbl)
+
+        theme_row = QHBoxLayout()
+        theme_row.setSpacing(6)
+        self._theme_buttons: dict[str, QPushButton] = {}
+        for display_text, theme_key in self.THEME_OPTIONS:
+            btn = QPushButton(display_text)
+            btn.setObjectName("CompactBtn")
+            btn.setCheckable(True)
+            btn.setMinimumHeight(34)
+            btn.setMaximumWidth(220)
+            btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setToolTip(
+                "System follows your Windows Dark/Light app theme automatically"
+                if theme_key == "System"
+                else f"Use {theme_key} theme"
+            )
+            btn.clicked.connect(lambda _=False, k=theme_key: self._on_theme_selected(k))
+            self._theme_buttons[theme_key] = btn
+            theme_row.addWidget(btn)
+        theme_row.addStretch(1)
+        app_layout.addLayout(theme_row)
+
+        ts_lbl = QLabel("Text Size")
         ts_lbl.setObjectName("SecondaryText")
         app_layout.addWidget(ts_lbl)
 
         preset_row = QHBoxLayout()
-        preset_row.setSpacing(8)
+        preset_row.setSpacing(6)
         self._preset_buttons: dict[str, QPushButton] = {}
         for label, pct in self.PRESETS:
             btn = QPushButton(label)
+            btn.setObjectName("CompactBtn")
             btn.setCheckable(True)
-            btn.setMinimumHeight(44)
+            btn.setMinimumHeight(34)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setToolTip(f"{label} text size ({pct}%)")
             btn.clicked.connect(lambda _=False, p=pct: self._apply_preset(p))
             self._preset_buttons[label] = btn
             preset_row.addWidget(btn)
 
         self.custom_preset_btn = QPushButton("Custom")
+        self.custom_preset_btn.setObjectName("CompactBtn")
         self.custom_preset_btn.setCheckable(True)
-        self.custom_preset_btn.setMinimumHeight(44)
+        self.custom_preset_btn.setMinimumHeight(34)
         self.custom_preset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.custom_preset_btn.setToolTip("Set a custom text scale between 80% and 200%")
         self.custom_preset_btn.clicked.connect(self._focus_custom_scale)
         self._preset_buttons["Custom"] = self.custom_preset_btn
         preset_row.addWidget(self.custom_preset_btn)
         app_layout.addLayout(preset_row)
 
         custom_row = QHBoxLayout()
-        custom_row.setSpacing(10)
-        custom_lbl = QLabel("Custom size (80–200%):")
-        custom_lbl.setObjectName("SecondaryText")
+        custom_row.setSpacing(8)
         self.scale_slider = QSlider(Qt.Orientation.Horizontal)
         self.scale_slider.setRange(80, 200)
         self.scale_slider.setToolTip("Adjust global text size from 80% to 200%")
@@ -207,40 +233,33 @@ class SettingsDialog(QDialog):
         self.scale_spin = QSpinBox()
         self.scale_spin.setRange(80, 200)
         self.scale_spin.setSuffix("%")
-        self.scale_spin.setMinimumWidth(96)
+        self.scale_spin.setMinimumWidth(104)
         self.scale_spin.setKeyboardTracking(False)
         self.scale_spin.setToolTip("Enter a text size between 80% and 200%, then press Enter")
         self.scale_spin.valueChanged.connect(self._on_scale_spin_changed)
 
-        custom_row.addWidget(custom_lbl)
+        self.scale_pct_lbl = QLabel("100%")
+        self.scale_pct_lbl.setObjectName("MutedText")
+
         custom_row.addWidget(self.scale_slider, 1)
         custom_row.addWidget(self.scale_spin)
+        custom_row.addWidget(self.scale_pct_lbl)
         app_layout.addLayout(custom_row)
 
         self.preview_lbl = QLabel("Preview: Hello, nice to meet you. (100%)")
         self.preview_lbl.setWordWrap(True)
-        self.preview_lbl.setMinimumHeight(40)
+        self.preview_lbl.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum
+        )
         app_layout.addWidget(self.preview_lbl)
 
-        self.hc_btn = QPushButton("◑  High Contrast Theme: OFF")
-        self.hc_btn.setObjectName("AutoSpeakToggle")
-        self.hc_btn.setCheckable(True)
-        self.hc_btn.setMinimumHeight(44)
-        self.hc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.hc_btn.setToolTip(
-            "Switch to pure black background, white text, and yellow focus highlights"
-        )
-        self.hc_btn.toggled.connect(self._on_hc_toggled)
-        app_layout.addWidget(self.hc_btn)
-        grid.addWidget(app_card, 0, 0)
-
-        # 2. Voice Card
-        voice_card = QFrame()
-        voice_card.setObjectName("Card")
-        voice_card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        voice_layout = QVBoxLayout(voice_card)
-        voice_layout.setContentsMargins(16, 16, 16, 16)
-        voice_layout.setSpacing(12)
+        # 2. Voice Card (Right Column, Row 0)
+        self.voice_card = QFrame()
+        self.voice_card.setObjectName("Card")
+        self.voice_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        voice_layout = QVBoxLayout(self.voice_card)
+        voice_layout.setContentsMargins(14, 12, 14, 12)
+        voice_layout.setSpacing(8)
 
         voice_head = QLabel("Voice (Offline Speech)")
         voice_head.setObjectName("SectionTitle")
@@ -285,26 +304,31 @@ class SettingsDialog(QDialog):
         voice_row = QHBoxLayout()
         voice_row.setSpacing(8)
         self.voice_combo = QComboBox()
-        self.voice_combo.addItems(_enumerate_local_voices())
+        self.voice_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.voice_combo.setMinimumContentsLength(14)
+        self.voice_combo.addItems(self._cached_voices)
         self.voice_combo.setToolTip("Local offline speech voice preference")
         self.voice_combo.currentTextChanged.connect(self._on_voice_changed)
 
         self.test_voice_btn = QPushButton("🔊  Test Voice")
-        self.test_voice_btn.setMinimumHeight(44)
+        self.test_voice_btn.setObjectName("CompactBtn")
+        self.test_voice_btn.setMinimumHeight(36)
         self.test_voice_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.test_voice_btn.clicked.connect(self.test_voice_requested.emit)
         voice_row.addWidget(self.voice_combo, 1)
         voice_row.addWidget(self.test_voice_btn)
         voice_layout.addLayout(voice_row)
-        grid.addWidget(voice_card, 0, 1)
+        voice_layout.addStretch(1)
 
-        # 3. Translation Mode Card
-        trans_card = QFrame()
-        trans_card.setObjectName("Card")
-        trans_card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        trans_layout = QVBoxLayout(trans_card)
-        trans_layout.setContentsMargins(16, 16, 16, 16)
-        trans_layout.setSpacing(10)
+        # 3. Translation Mode Card (Left Column, Row 1)
+        self.trans_card = QFrame()
+        self.trans_card.setObjectName("Card")
+        self.trans_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        trans_layout = QVBoxLayout(self.trans_card)
+        trans_layout.setContentsMargins(14, 12, 14, 12)
+        trans_layout.setSpacing(8)
 
         trans_head = QLabel("Translation Mode")
         trans_head.setObjectName("SectionTitle")
@@ -312,9 +336,14 @@ class SettingsDialog(QDialog):
 
         mode_lbl = QLabel("When set to Auto on the Live screen, use:")
         mode_lbl.setObjectName("SecondaryText")
+        mode_lbl.setWordWrap(True)
         trans_layout.addWidget(mode_lbl)
 
         self.mode_combo = QComboBox()
+        self.mode_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.mode_combo.setMinimumContentsLength(14)
         for display_name, backend_mode in MODE_OPTIONS:
             self.mode_combo.addItem(display_name, backend_mode)
         self.mode_combo.setToolTip(
@@ -330,15 +359,15 @@ class SettingsDialog(QDialog):
         mode_note.setObjectName("MutedText")
         mode_note.setWordWrap(True)
         trans_layout.addWidget(mode_note)
-        grid.addWidget(trans_card, 1, 0)
+        trans_layout.addStretch(1)
 
-        # 4. Camera Card
-        cam_card = QFrame()
-        cam_card.setObjectName("Card")
-        cam_card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        cam_layout = QVBoxLayout(cam_card)
-        cam_layout.setContentsMargins(16, 16, 16, 16)
-        cam_layout.setSpacing(10)
+        # 4. Camera Card (Right Column, Row 1)
+        self.cam_card = QFrame()
+        self.cam_card.setObjectName("Card")
+        self.cam_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        cam_layout = QVBoxLayout(self.cam_card)
+        cam_layout.setContentsMargins(14, 12, 14, 12)
+        cam_layout.setSpacing(8)
 
         cam_head = QLabel("Camera")
         cam_head.setObjectName("SectionTitle")
@@ -349,7 +378,11 @@ class SettingsDialog(QDialog):
         cam_layout.addWidget(cam_lbl)
 
         self.camera_combo = QComboBox()
-        for dev_name, dev_idx in _enumerate_local_cameras():
+        self.camera_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.camera_combo.setMinimumContentsLength(14)
+        for dev_name, dev_idx in self._cached_cameras:
             self.camera_combo.addItem(dev_name, dev_idx)
         self.camera_combo.setToolTip("Select which webcam SilentSpeak uses")
         self.camera_combo.currentIndexChanged.connect(self._on_camera_index_changed)
@@ -358,66 +391,204 @@ class SettingsDialog(QDialog):
         self.mirror_btn = QPushButton("🪞  Mirror Camera: ON")
         self.mirror_btn.setObjectName("AutoSpeakToggle")
         self.mirror_btn.setCheckable(True)
-        self.mirror_btn.setMinimumHeight(44)
+        self.mirror_btn.setMinimumHeight(38)
         self.mirror_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.mirror_btn.setToolTip("Flip video horizontally like a mirror while signing")
         self.mirror_btn.toggled.connect(self._on_mirror_toggled)
         cam_layout.addWidget(self.mirror_btn)
-        grid.addWidget(cam_card, 1, 1)
+        cam_layout.addStretch(1)
 
-        root.addLayout(grid)
-
-        # 5. About Card
-        about_card = QFrame()
-        about_card.setObjectName("Card")
-        about_layout = QVBoxLayout(about_card)
-        about_layout.setContentsMargins(16, 14, 16, 14)
-        about_layout.setSpacing(6)
-
-        about_head = QLabel(f"About {self._app_name} v{self._app_version}")
-        about_head.setObjectName("SectionTitle")
-        about_body = QLabel(
-            "100% offline, on-device sign language translation — zero network calls.\n"
-            "All webcam frames are processed in memory and are never uploaded or saved."
+        # 5. Bottom Row Card: About (left) + Admin & Reset (right)
+        self.bottom_card = QFrame()
+        self.bottom_card.setObjectName("Card")
+        self.bottom_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._bottom_layout = QBoxLayout(
+            QBoxLayout.Direction.LeftToRight, self.bottom_card
         )
-        about_body.setObjectName("SecondaryText")
-        about_body.setWordWrap(True)
-        about_layout.addWidget(about_head)
-        about_layout.addWidget(about_body)
-        root.addWidget(about_card)
-        root.addStretch(1)
+        self._bottom_layout.setContentsMargins(14, 12, 14, 12)
+        self._bottom_layout.setSpacing(12)
 
-        scroll.setWidget(host)
-        outer.addWidget(scroll, 1)
+        about_col = QVBoxLayout()
+        about_col.setSpacing(3)
+        self._about_head = QLabel(f"About {self._app_name} v{self._app_version}")
+        self._about_head.setObjectName("SectionTitle")
+        self._about_body = QLabel(
+            "100% offline, on-device sign language translation — zero network calls. "
+            "Webcam frames stay in memory and are never uploaded or saved."
+        )
+        self._about_body.setObjectName("SecondaryText")
+        self._about_body.setWordWrap(True)
+        about_col.addWidget(self._about_head)
+        about_col.addWidget(self._about_body)
 
-        footer = QHBoxLayout()
-        self.admin_link_btn = QPushButton("🔒  Admin && Developer Tools")
+        self._bottom_btns_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._bottom_btns_layout.setSpacing(8)
+        self.admin_link_btn = QPushButton("🔒 Admin && Developer Tools")
         self.admin_link_btn.setObjectName("GhostBtn")
-        self.admin_link_btn.setMinimumHeight(44)
+        self.admin_link_btn.setMinimumHeight(36)
         self.admin_link_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.admin_link_btn.setToolTip("Open PIN-protected Admin, Collector, and Developer Info")
-        self.admin_link_btn.clicked.connect(self._request_admin)
-        footer.addWidget(self.admin_link_btn)
-        footer.addStretch(1)
-        self.close_btn = QPushButton("Done")
-        self.close_btn.setObjectName("PrimaryBtn")
-        self.close_btn.setMinimumSize(120, 44)
-        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.close_btn.clicked.connect(self.accept)
-        footer.addWidget(self.close_btn)
-        outer.addLayout(footer)
+        self.admin_link_btn.clicked.connect(self.open_admin_requested.emit)
+
+        self.reset_btn = QPushButton("↺ Reset to Defaults")
+        self.reset_btn.setObjectName("CompactBtn")
+        self.reset_btn.setMinimumHeight(36)
+        self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reset_btn.setToolTip("Restore all settings to their recommended defaults")
+        self.reset_btn.clicked.connect(self._confirm_reset)
+
+        self._bottom_btns_layout.addWidget(self.admin_link_btn)
+        self._bottom_btns_layout.addWidget(self.reset_btn)
+
+        self._bottom_layout.addLayout(about_col, 1)
+        self._bottom_layout.addLayout(self._bottom_btns_layout)
+
+        self._host_layout.addLayout(self._grid)
+        self._host_layout.addStretch(1)
+
+        self.scroll.setWidget(self._host)
+        self.scroll.viewport().installEventFilter(self)
+        outer.addWidget(self.scroll, 1)
+        self._relayout_cards(force=True)
+
+    def _should_use_two_columns(self) -> bool:
+        avail_w = max(self.width(), 0)
+        if avail_w < 1000:
+            return False
+        vp_w = (
+            self.scroll.viewport().width()
+            if self.scroll.viewport().width() > 0
+            else (avail_w - 36)
+        )
+        grid_avail = min(vp_w - 12, 1400)
+        col_avail = (grid_avail - 12) // 2
+        left_min = max(
+            self.app_card.minimumSizeHint().width(),
+            self.trans_card.minimumSizeHint().width(),
+        )
+        right_min = max(
+            self.voice_card.minimumSizeHint().width(),
+            self.cam_card.minimumSizeHint().width(),
+        )
+        return max(left_min, right_min) <= col_avail
+
+    def _relayout_cards(self, force: bool = False) -> None:
+        two_col = self._should_use_two_columns()
+        vp_w = (
+            self.scroll.viewport().width()
+            if self.scroll.viewport().width() > 0
+            else max(0, self.width() - 36)
+        )
+        side_pad = max(0, (vp_w - 1400) // 2)
+        self._host_layout.setContentsMargins(side_pad + 2, 2, side_pad + 6, 6)
+
+        # Keep bottom row horizontal when it fits, stack cleanly if tight
+        inner_w = min(vp_w, 1400) - 36
+        btns_min_w = (
+            self.admin_link_btn.minimumSizeHint().width()
+            + self.reset_btn.minimumSizeHint().width()
+            + 16
+        )
+        about_min_w = max(
+            self._about_head.minimumSizeHint().width(),
+            self._about_body.minimumSizeHint().width(),
+        )
+        if btns_min_w > inner_w:
+            self._bottom_btns_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+            self._bottom_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+        elif (btns_min_w + about_min_w + 16) > inner_w:
+            self._bottom_btns_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+            self._bottom_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+        else:
+            self._bottom_btns_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+            self._bottom_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+
+        if two_col == self._is_two_col and not force:
+            return
+        self._is_two_col = two_col
+
+        for card in (
+            self.app_card,
+            self.voice_card,
+            self.trans_card,
+            self.cam_card,
+            self.bottom_card,
+        ):
+            self._grid.removeWidget(card)
+
+        if two_col:
+            self._grid.setColumnStretch(0, 1)
+            self._grid.setColumnStretch(1, 1)
+            self._grid.addWidget(self.app_card, 0, 0)
+            self._grid.addWidget(self.voice_card, 0, 1)
+            self._grid.addWidget(self.trans_card, 1, 0)
+            self._grid.addWidget(self.cam_card, 1, 1)
+            self._grid.addWidget(self.bottom_card, 2, 0, 1, 2)
+        else:
+            self._grid.setColumnStretch(0, 1)
+            self._grid.setColumnStretch(1, 0)
+            self._grid.addWidget(self.app_card, 0, 0)
+            self._grid.addWidget(self.voice_card, 1, 0)
+            self._grid.addWidget(self.trans_card, 2, 0)
+            self._grid.addWidget(self.cam_card, 3, 0)
+            self._grid.addWidget(self.bottom_card, 4, 0)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        self._relayout_cards()
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        self._relayout_cards(force=True)
+
+    def eventFilter(self, obj, event) -> bool:  # type: ignore[override]
+        if obj is self.scroll.viewport() and event.type() == QEvent.Type.Resize:
+            self._relayout_cards()
+        return super().eventFilter(obj, event)
+
+    def changeEvent(self, event) -> None:  # type: ignore[override]
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange):
+            self._relayout_cards(force=True)
+
+    def set_devices(
+        self,
+        cameras: List[Tuple[str, int]],
+        voices: List[str],
+        current_camera_index: int = 0,
+        current_voice: str = "Auto (Match Active Language)",
+    ) -> None:
+        """Populate camera & voice combos from startup background cache without blocking."""
+        self._cached_cameras = list(cameras)
+        self._cached_voices = list(voices)
+        self._syncing = True
+        try:
+            self.voice_combo.clear()
+            self.voice_combo.addItems(self._cached_voices)
+            v_idx = self.voice_combo.findText(current_voice)
+            self.voice_combo.setCurrentIndex(max(0, v_idx))
+
+            self.camera_combo.clear()
+            for dev_name, dev_idx in self._cached_cameras:
+                self.camera_combo.addItem(dev_name, dev_idx)
+            c_idx = self.camera_combo.findData(current_camera_index)
+            if c_idx < 0:
+                self.camera_combo.addItem(f"Camera {current_camera_index}", current_camera_index)
+                c_idx = self.camera_combo.count() - 1
+            self.camera_combo.setCurrentIndex(c_idx)
+        finally:
+            self._syncing = False
 
     def load_from_settings(self, s: UserSettings) -> None:
         self._syncing = True
         try:
+            self._text_scale = s.text_scale_pct
             self.scale_slider.setValue(s.text_scale_pct)
             self.scale_spin.setValue(s.text_scale_pct)
             self._update_scale_ui(s.text_scale_pct)
 
-            self.hc_btn.setChecked(s.high_contrast)
-            self.hc_btn.setText(
-                "◑  High Contrast Theme: ON" if s.high_contrast else "◑  High Contrast Theme: OFF"
-            )
+            for key, btn in self._theme_buttons.items():
+                btn.setChecked(key == s.theme)
 
             self.rate_slider.setValue(s.tts_rate)
             self.rate_val_lbl.setText(self._format_speed(s.tts_rate))
@@ -443,6 +614,7 @@ class SettingsDialog(QDialog):
             )
         finally:
             self._syncing = False
+        self._relayout_cards(force=True)
 
     @staticmethod
     def _format_speed(wpm: int) -> str:
@@ -453,6 +625,7 @@ class SettingsDialog(QDialog):
         return f"Normal ({wpm} wpm)"
 
     def _update_scale_ui(self, pct: int) -> None:
+        self._text_scale = int(pct)
         matched_label = None
         for label, preset_pct in self.PRESETS:
             if pct == preset_pct:
@@ -466,6 +639,7 @@ class SettingsDialog(QDialog):
         px = max(12, int(round(14 * (pct / 100.0))))
         self.preview_lbl.setFont(QFont("Segoe UI", px))
         self.preview_lbl.setText(f"Preview: Hello, nice to meet you. ({pct}%)")
+        self.scale_pct_lbl.setText(f"{pct}%")
 
     def _apply_preset(self, pct: int) -> None:
         if self._syncing:
@@ -476,6 +650,7 @@ class SettingsDialog(QDialog):
         self._syncing = False
         self._update_scale_ui(pct)
         self.text_scale_changed.emit(pct)
+        self._relayout_cards(force=True)
 
     def _focus_custom_scale(self) -> None:
         for label, btn in self._preset_buttons.items():
@@ -490,6 +665,7 @@ class SettingsDialog(QDialog):
         self._syncing = False
         self._update_scale_ui(value)
         self.text_scale_changed.emit(value)
+        self._relayout_cards(force=True)
 
     def _on_scale_spin_changed(self, value: int) -> None:
         if self._syncing:
@@ -499,13 +675,13 @@ class SettingsDialog(QDialog):
         self._syncing = False
         self._update_scale_ui(value)
         self.text_scale_changed.emit(value)
+        self._relayout_cards(force=True)
 
-    def _on_hc_toggled(self, checked: bool) -> None:
-        self.hc_btn.setText(
-            "◑  High Contrast Theme: ON" if checked else "◑  High Contrast Theme: OFF"
-        )
+    def _on_theme_selected(self, theme_choice: str) -> None:
+        for key, btn in self._theme_buttons.items():
+            btn.setChecked(key == theme_choice)
         if not self._syncing:
-            self.high_contrast_changed.emit(checked)
+            self.theme_changed.emit(theme_choice)
 
     def _on_rate_changed(self, wpm: int) -> None:
         self.rate_val_lbl.setText(self._format_speed(wpm))
@@ -550,18 +726,3 @@ class SettingsDialog(QDialog):
         )
         if ans == QMessageBox.StandardButton.Yes:
             self.reset_defaults_requested.emit()
-
-    def _toggle_maximize(self) -> None:
-        if self.isMaximized():
-            self.showNormal()
-        else:
-            self.showMaximized()
-
-    def changeEvent(self, event) -> None:  # type: ignore[override]
-        super().changeEvent(event)
-        if hasattr(self, "max_btn"):
-            self.max_btn.setText("❐  Restore" if self.isMaximized() else "⛶  Maximize")
-
-    def _request_admin(self) -> None:
-        self.accept()
-        self.open_admin_requested.emit()
