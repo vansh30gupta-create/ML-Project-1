@@ -19,7 +19,7 @@ class UserSettings:
     """User-editable preferences persisted offline between sessions."""
 
     text_scale_pct: int = 100
-    high_contrast: bool = False
+    theme: str = "Dark"
     tts_rate: int = 165
     tts_volume: int = 95
     tts_voice: str = "Auto (Match Active Language)"
@@ -32,7 +32,7 @@ class UserSettings:
     def from_config(cls, cfg: SilentSpeakConfig) -> "UserSettings":
         return cls(
             text_scale_pct=100,
-            high_contrast=False,
+            theme="Dark",
             tts_rate=max(100, min(240, int(cfg.tts.rate))),
             tts_volume=max(0, min(100, int(round(cfg.tts.volume * 100)))),
             tts_voice="Auto (Match Active Language)",
@@ -48,7 +48,8 @@ class UserSettings:
 
     def clamp(self) -> "UserSettings":
         self.text_scale_pct = max(80, min(200, int(self.text_scale_pct)))
-        self.high_contrast = bool(self.high_contrast)
+        if self.theme not in ("Dark", "Light", "System"):
+            self.theme = "Dark"
         self.tts_rate = max(100, min(240, int(self.tts_rate)))
         self.tts_volume = max(0, min(100, int(self.tts_volume)))
         if self.translation_mode not in ("Hybrid", "Words", "Alphabet"):

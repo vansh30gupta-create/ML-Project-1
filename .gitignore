@@ -13,8 +13,6 @@ data/silentspeak.db
 data/raw/
 data/processed/
 artifacts/models/*.pt
-artifacts/models/*.onnx
-artifacts/models/*.onnx.data
 artifacts/models/*.npz
 artifacts/models/.*.staging.json
 artifacts/plots/*.png

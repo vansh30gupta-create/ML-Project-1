@@ -2,11 +2,15 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from typing import Dict
 
-_CHEVRON_SVG_PATH = (
-    Path(__file__).resolve().parent / "assets" / "chevron_down.svg"
-).as_posix()
+_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+_CHEVRON_SVG_PATH = (_ASSETS_DIR / "chevron_down.svg").as_posix()
+_CHEVRON_DARK_SVG_PATH = (_ASSETS_DIR / "chevron_down_dark.svg").as_posix()
+_CHEVRON_UP_SVG_PATH = (_ASSETS_DIR / "chevron_up.svg").as_posix()
+_CHEVRON_UP_DARK_SVG_PATH = (_ASSETS_DIR / "chevron_up_dark.svg").as_posix()
+_CHECK_WHITE_SVG_PATH = (_ASSETS_DIR / "check_white.svg").as_posix()
 
 
 @dataclass(frozen=True)
@@ -18,10 +22,12 @@ class ThemeTokens:
     surface: str
     surface_elevated: str
     surface_interactive: str
+    surface_pressed: str
     border: str
     border_strong: str
     primary: str
     primary_hover: str
+    primary_pressed: str
     primary_text: str
     success: str
     success_bg: str
@@ -31,11 +37,14 @@ class ThemeTokens:
     warning_text: str
     danger: str
     danger_hover: str
+    danger_pressed: str
     danger_bg: str
     danger_text: str
     text_primary: str
     text_secondary: str
     text_muted: str
+    disabled_bg: str
+    disabled_text: str
     focus_ring: str
     video_bg: str
 
@@ -46,10 +55,12 @@ DARK_TOKENS = ThemeTokens(
     surface="#131C31",
     surface_elevated="#1A2540",
     surface_interactive="#223052",
-    border="#2B3A5A",
-    border_strong="#3E527D",
+    surface_pressed="#2B3B5E",
+    border="#334469",
+    border_strong="#4B6294",
     primary="#2563EB",
     primary_hover="#1D4ED8",
+    primary_pressed="#1E40AF",
     primary_text="#FFFFFF",
     success="#22C55E",
     success_bg="#123524",
@@ -59,42 +70,90 @@ DARK_TOKENS = ThemeTokens(
     warning_text="#FDE68A",
     danger="#DC2626",
     danger_hover="#B91C1C",
+    danger_pressed="#991B1B",
     danger_bg="#3F1219",
     danger_text="#FECACA",
     text_primary="#F8FAFC",
     text_secondary="#CBD5E1",
     text_muted="#94A3B8",
+    disabled_bg="#151F34",
+    disabled_text="#8B9BB4",
     focus_ring="#60A5FA",
     video_bg="#070B14",
 )
 
-HIGH_CONTRAST_TOKENS = ThemeTokens(
-    name="high_contrast",
-    background="#000000",
-    surface="#111111",
-    surface_elevated="#1A1A1A",
-    surface_interactive="#262626",
-    border="#71717A",
-    border_strong="#A1A1AA",
-    primary="#FACC15",
-    primary_hover="#FDE047",
-    primary_text="#000000",
-    success="#22C55E",
-    success_bg="#052E16",
-    success_text="#DCFCE7",
-    warning="#F59E0B",
-    warning_bg="#2E2000",
-    warning_text="#FEF08A",
-    danger="#DC2626",
-    danger_hover="#B91C1C",
-    danger_bg="#3B0808",
-    danger_text="#FEE2E2",
-    text_primary="#FFFFFF",
-    text_secondary="#FFFFFF",
-    text_muted="#E4E4E7",
-    focus_ring="#FACC15",
-    video_bg="#000000",
+LIGHT_TOKENS = ThemeTokens(
+    name="light",
+    background="#F1F5F9",
+    surface="#FFFFFF",
+    surface_elevated="#E2E8F0",
+    surface_interactive="#CBD5E1",
+    surface_pressed="#B8C5D6",
+    border="#94A3B8",
+    border_strong="#64748B",
+    primary="#1D4ED8",
+    primary_hover="#1E40AF",
+    primary_pressed="#1E3A8A",
+    primary_text="#FFFFFF",
+    success="#15803D",
+    success_bg="#DCFCE7",
+    success_text="#14532D",
+    warning="#B45309",
+    warning_bg="#FEF3C7",
+    warning_text="#78350F",
+    danger="#B91C1C",
+    danger_hover="#991B1B",
+    danger_pressed="#7F1D1D",
+    danger_bg="#FEE2E2",
+    danger_text="#7F1D1D",
+    text_primary="#0F172A",
+    text_secondary="#334155",
+    text_muted="#475569",
+    disabled_bg="#E2E8F0",
+    disabled_text="#475569",
+    focus_ring="#1D4ED8",
+    video_bg="#E2E8F0",
 )
+
+
+def detect_system_theme() -> str:
+    """Detect OS light/dark preference offline (Windows Qt styleHints + winreg fallback)."""
+    try:
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtGui import QGuiApplication
+
+        app = QGuiApplication.instance()
+        if app is not None:
+            scheme = app.styleHints().colorScheme()
+            if scheme == Qt.ColorScheme.Light:
+                return "light"
+            if scheme == Qt.ColorScheme.Dark:
+                return "dark"
+    except Exception:
+        pass
+
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            key_path = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                val, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+                return "light" if int(val) == 1 else "dark"
+        except Exception:
+            pass
+    return "dark"
+
+
+def resolve_theme_tokens(theme_choice: str) -> ThemeTokens:
+    """Resolve 'Dark', 'Light', or 'System' into concrete ThemeTokens (default Dark)."""
+    choice = (theme_choice or "Dark").strip()
+    if choice == "Light":
+        return LIGHT_TOKENS
+    if choice == "System":
+        return LIGHT_TOKENS if detect_system_theme() == "light" else DARK_TOKENS
+    return DARK_TOKENS
+
 
 # Typography scale: 12 / 14 / 16 / 20 / 28 / 36
 TEXT_SCALES: Dict[str, Dict[str, int]] = {
@@ -127,15 +186,14 @@ def compute_scaled_typography(text_scale: int | str = 100) -> Dict[str, int]:
 def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
     """Build complete offline QSS stylesheet from design tokens and global scale factor."""
     scale = compute_scaled_typography(text_scale)
-    is_hc = tokens.name == "high_contrast"
-
-    # High Contrast: borderless panels/cards separated by subtle fill + spacing;
-    # interactive elements get a thin 1px border by default and 3px accent on hover/focus.
-    card_border = "none" if is_hc else f"1px solid {tokens.border}"
-    output_border = "none" if is_hc else f"1px solid {tokens.border_strong}"
-    focus_w = "3px" if is_hc else "2px"
-    sb_handle = "#71717A" if is_hc else tokens.border_strong
-    sb_handle_hover = tokens.focus_ring if is_hc else tokens.text_muted
+    card_border = f"1px solid {tokens.border}"
+    output_border = f"1px solid {tokens.border_strong}"
+    sb_handle = tokens.border_strong
+    sb_handle_hover = tokens.text_muted
+    chevron_path = _CHEVRON_DARK_SVG_PATH if tokens.name == "light" else _CHEVRON_SVG_PATH
+    chevron_up_path = (
+        _CHEVRON_UP_DARK_SVG_PATH if tokens.name == "light" else _CHEVRON_UP_SVG_PATH
+    )
 
     return f"""
     QMainWindow, QWidget {{
@@ -186,9 +244,9 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         border: 1px solid {tokens.border};
         border-radius: 12px;
     }}
-    QFrame#SignCard:hover, QFrame#SignCard:focus {{
+    QFrame#SignCard:hover, QFrame#SignCard[kbFocus="true"]:focus {{
         background-color: {tokens.surface_elevated};
-        border: {focus_w} solid {tokens.focus_ring};
+        border: 2px solid {tokens.focus_ring};
     }}
     QFrame#SignMediaBox {{
         background-color: {tokens.surface_elevated};
@@ -215,16 +273,33 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         font-size: {scale['caption']}px;
         font-weight: 600;
     }}
-    QPushButton#CategoryPill:hover, QPushButton#CategoryPill:focus {{
+    QPushButton#CategoryPill:hover {{
+        background-color: {tokens.surface_interactive};
         color: {tokens.text_primary};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"4px 12px" if is_hc else "5px 13px"};
+        border: 1px solid {tokens.border_strong};
+    }}
+    QPushButton#CategoryPill:pressed {{
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
+    }}
+    QPushButton#CategoryPill[kbFocus="true"]:focus {{
+        color: {tokens.text_primary};
+        border: 2px solid {tokens.focus_ring};
+        padding: 5px 13px;
     }}
     QPushButton#CategoryPill:checked {{
         background-color: {tokens.primary};
         color: {tokens.primary_text};
         border: 1px solid {tokens.primary};
         font-weight: 700;
+    }}
+    QPushButton#CategoryPill:checked:hover {{
+        background-color: {tokens.primary_hover};
+        color: {tokens.primary_text};
+    }}
+    QPushButton#CategoryPill:checked:pressed {{
+        background-color: {tokens.primary_pressed};
+        color: {tokens.primary_text};
     }}
 
     /* Typography Helpers */
@@ -261,8 +336,15 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         font-weight: 600;
         color: {tokens.text_secondary};
     }}
+    QLabel:disabled,
+    QLabel#SectionTitle:disabled,
+    QLabel#MetricValue:disabled,
+    QLabel#SecondaryText:disabled,
+    QLabel#MutedText:disabled {{
+        color: {tokens.disabled_text};
+    }}
 
-    /* Top Status Badges (non-interactive status pills: no heavy border in HC, icon+text always) */
+    /* Top Status Badges (icon + text always) */
     QLabel#OfflineBadgeIdle {{
         background-color: {tokens.surface};
         color: {tokens.text_secondary};
@@ -309,17 +391,32 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         font-weight: 700;
         text-align: left;
     }}
-    QPushButton#AutoSpeakToggle:checked {{
-        background-color: {tokens.primary if is_hc else tokens.success_bg};
-        color: {tokens.primary_text if is_hc else tokens.success_text};
-        border: 1px solid {tokens.primary if is_hc else tokens.success};
+    QPushButton#AutoSpeakToggle:hover {{
+        background-color: {tokens.surface_interactive};
+        color: {tokens.text_primary};
+        border: 1px solid {tokens.border_strong};
     }}
-    QPushButton#AutoSpeakToggle:hover, QPushButton#AutoSpeakToggle:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"6px 12px" if is_hc else "7px 13px"};
+    QPushButton#AutoSpeakToggle:pressed {{
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
+    }}
+    QPushButton#AutoSpeakToggle:checked {{
+        background-color: {tokens.success_bg};
+        color: {tokens.success_text};
+        border: 1px solid {tokens.success};
+    }}
+    QPushButton#AutoSpeakToggle:checked:hover {{
+        background-color: {tokens.success_bg};
+        color: {tokens.success_text};
+        border: 2px solid {tokens.success};
+        padding: 7px 13px;
+    }}
+    QPushButton#AutoSpeakToggle[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 7px 13px;
     }}
 
-    /* Interactive Buttons: 1px border default, 3px accent on hover/focus in High Contrast */
+    /* Interactive Buttons: normal, hover, pressed, checked, disabled, keyboard-focus */
     QPushButton {{
         background-color: {tokens.surface_elevated};
         color: {tokens.text_primary};
@@ -329,14 +426,16 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         min-height: 28px;
         font-size: {scale['body']}px;
         font-weight: 600;
+        outline: none;
     }}
     QPushButton:hover {{
         background-color: {tokens.surface_interactive};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"6px 14px" if is_hc else "7px 15px"};
+        color: {tokens.text_primary};
+        border: 1px solid {tokens.border_strong};
     }}
     QPushButton:pressed {{
-        background-color: {tokens.border};
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
     }}
     QPushButton:checked {{
         background-color: {tokens.primary};
@@ -345,16 +444,21 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
     }}
     QPushButton:checked:hover {{
         background-color: {tokens.primary_hover};
-        border: {focus_w} solid {tokens.text_primary if is_hc else tokens.focus_ring};
-        padding: {"6px 14px" if is_hc else "7px 15px"};
+        color: {tokens.primary_text};
+        border: 1px solid {tokens.primary_hover};
     }}
-    QPushButton:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"6px 14px" if is_hc else "7px 15px"};
+    QPushButton:checked:pressed {{
+        background-color: {tokens.primary_pressed};
+        color: {tokens.primary_text};
+    }}
+    QPushButton[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 7px 15px;
     }}
     QPushButton:disabled {{
-        opacity: 0.45;
-        color: {tokens.text_muted};
+        background-color: {tokens.disabled_bg};
+        color: {tokens.disabled_text};
+        border: 1px solid {tokens.border};
     }}
 
     QPushButton#PrimaryBtn {{
@@ -367,17 +471,26 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
     }}
     QPushButton#PrimaryBtn:hover {{
         background-color: {tokens.primary_hover};
-        border: {focus_w} solid {tokens.text_primary if is_hc else tokens.focus_ring};
-        padding: {"6px 14px" if is_hc else "7px 15px"};
+        color: {tokens.primary_text};
+        border: 1px solid {tokens.primary_hover};
     }}
-    QPushButton#PrimaryBtn:focus {{
-        border: {focus_w} solid {tokens.text_primary};
-        padding: {"6px 14px" if is_hc else "7px 15px"};
+    QPushButton#PrimaryBtn:pressed {{
+        background-color: {tokens.primary_pressed};
+        color: {tokens.primary_text};
+    }}
+    QPushButton#PrimaryBtn[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.text_primary};
+        padding: 7px 15px;
+    }}
+    QPushButton#PrimaryBtn:disabled {{
+        background-color: {tokens.disabled_bg};
+        color: {tokens.disabled_text};
+        border: 1px solid {tokens.border};
     }}
 
     QPushButton#DangerBtn {{
         background-color: {tokens.danger};
-        color: #FFFFFF;
+        color: {tokens.primary_text};
         border: 1px solid {tokens.danger};
         min-height: 28px;
         padding: 8px 16px;
@@ -385,57 +498,131 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
     }}
     QPushButton#DangerBtn:hover {{
         background-color: {tokens.danger_hover};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"6px 14px" if is_hc else "7px 15px"};
+        color: {tokens.primary_text};
+        border: 1px solid {tokens.danger_hover};
     }}
-    QPushButton#DangerBtn:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"6px 14px" if is_hc else "7px 15px"};
+    QPushButton#DangerBtn:pressed {{
+        background-color: {tokens.danger_pressed};
+        color: {tokens.primary_text};
+    }}
+    QPushButton#DangerBtn[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.text_primary};
+        padding: 7px 15px;
+    }}
+    QPushButton#DangerBtn:disabled {{
+        background-color: {tokens.disabled_bg};
+        color: {tokens.disabled_text};
+        border: 1px solid {tokens.border};
     }}
 
-    QPushButton#GhostBtn {{
-        background-color: {tokens.surface_elevated if is_hc else "transparent"};
-        color: {tokens.text_secondary};
-        border: 1px solid {tokens.border};
+    QPushButton#GhostBtn, QPushButton#IconGhostBtn {{
+        background-color: {tokens.surface};
+        color: {tokens.text_primary};
+        border: 1px solid {tokens.border_strong};
         border-radius: 8px;
         padding: 6px 12px;
         min-height: 32px;
     }}
-    QPushButton#GhostBtn:hover {{
+    QPushButton#IconGhostBtn {{
+        font-size: {scale['title']}px;
+        font-weight: 700;
+        padding: 4px 10px;
+    }}
+    QPushButton#GhostBtn:hover, QPushButton#IconGhostBtn:hover {{
         background-color: {tokens.surface_interactive};
         color: {tokens.text_primary};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"4px 10px" if is_hc else "5px 11px"};
+        border: 1px solid {tokens.border_strong};
     }}
-    QPushButton#GhostBtn:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"4px 10px" if is_hc else "5px 11px"};
+    QPushButton#GhostBtn:pressed, QPushButton#IconGhostBtn:pressed {{
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
     }}
-    QPushButton#GhostBtn:checked {{
+    QPushButton#GhostBtn[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 5px 11px;
+    }}
+    QPushButton#IconGhostBtn[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 3px 9px;
+    }}
+    QPushButton#GhostBtn:checked, QPushButton#IconGhostBtn:checked {{
         background-color: {tokens.primary};
         color: {tokens.primary_text};
         border: 1px solid {tokens.primary};
     }}
+    QPushButton#GhostBtn:disabled, QPushButton#IconGhostBtn:disabled {{
+        background-color: {tokens.disabled_bg};
+        color: {tokens.disabled_text};
+        border: 1px solid {tokens.border};
+    }}
+
+    QPushButton#CompactBtn {{
+        background-color: {tokens.surface_elevated};
+        color: {tokens.text_primary};
+        border: 1px solid {tokens.border};
+        border-radius: 8px;
+        padding: 5px 10px;
+        min-height: 24px;
+        font-size: {scale['body']}px;
+        font-weight: 600;
+        outline: none;
+    }}
+    QPushButton#CompactBtn:hover {{
+        background-color: {tokens.surface_interactive};
+        color: {tokens.text_primary};
+        border: 1px solid {tokens.border_strong};
+    }}
+    QPushButton#CompactBtn:pressed {{
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
+    }}
+    QPushButton#CompactBtn:checked {{
+        background-color: {tokens.primary};
+        color: {tokens.primary_text};
+        border: 1px solid {tokens.primary};
+        font-weight: 700;
+    }}
+    QPushButton#CompactBtn:checked:hover {{
+        background-color: {tokens.primary_hover};
+        color: {tokens.primary_text};
+    }}
+    QPushButton#CompactBtn:checked:pressed {{
+        background-color: {tokens.primary_pressed};
+        color: {tokens.primary_text};
+    }}
+    QPushButton#CompactBtn[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 4px 9px;
+    }}
+    QPushButton#CompactBtn:disabled {{
+        background-color: {tokens.disabled_bg};
+        color: {tokens.disabled_text};
+        border: 1px solid {tokens.border};
+    }}
 
     QPushButton#CollapseHeader {{
-        background-color: {tokens.surface_elevated if is_hc else "transparent"};
-        border: {"1px solid " + tokens.border if is_hc else "none"};
+        background-color: transparent;
+        border: none;
         border-radius: 10px;
         text-align: left;
         padding: 10px 12px;
         min-height: 24px;
         font-weight: 700;
-        color: {tokens.text_primary if is_hc else tokens.text_secondary};
+        color: {tokens.text_secondary};
     }}
     QPushButton#CollapseHeader:hover {{
         background-color: {tokens.surface_interactive};
         color: {tokens.text_primary};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"8px 10px" if is_hc else "9px 11px"};
+        border: 1px solid {tokens.border_strong};
+        padding: 9px 11px;
     }}
-    QPushButton#CollapseHeader:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"8px 10px" if is_hc else "9px 11px"};
+    QPushButton#CollapseHeader:pressed {{
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
+    }}
+    QPushButton#CollapseHeader[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 8px 10px;
     }}
 
     QPushButton#VocabChip {{
@@ -451,12 +638,16 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
     }}
     QPushButton#VocabChip:hover {{
         background-color: {tokens.surface_interactive};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"4px 8px" if is_hc else "5px 9px"};
+        color: {tokens.text_primary};
+        border: 1px solid {tokens.border_strong};
     }}
-    QPushButton#VocabChip:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"4px 8px" if is_hc else "5px 9px"};
+    QPushButton#VocabChip:pressed {{
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
+    }}
+    QPushButton#VocabChip[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 5px 9px;
     }}
 
     QPushButton#LetterChip {{
@@ -473,12 +664,15 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
     QPushButton#LetterChip:hover {{
         background-color: {tokens.primary};
         color: {tokens.primary_text};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: 2px;
+        border: 1px solid {tokens.primary};
     }}
-    QPushButton#LetterChip:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: 2px;
+    QPushButton#LetterChip:pressed {{
+        background-color: {tokens.primary_pressed};
+        color: {tokens.primary_text};
+    }}
+    QPushButton#LetterChip[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 3px;
     }}
 
     QPushButton#HistoryChip {{
@@ -492,11 +686,20 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         font-weight: 500;
         text-align: left;
     }}
-    QPushButton#HistoryChip:hover, QPushButton#HistoryChip:focus {{
+    QPushButton#HistoryChip:hover {{
         background-color: {tokens.surface_interactive};
         color: {tokens.text_primary};
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"4px 8px" if is_hc else "5px 9px"};
+        border: 1px solid {tokens.border_strong};
+    }}
+    QPushButton#HistoryChip:pressed {{
+        background-color: {tokens.surface_pressed};
+        color: {tokens.text_primary};
+    }}
+    QPushButton#HistoryChip[kbFocus="true"]:focus {{
+        background-color: {tokens.surface_interactive};
+        color: {tokens.text_primary};
+        border: 2px solid {tokens.focus_ring};
+        padding: 5px 9px;
     }}
 
     /* Interactive Inputs & Dropdowns */
@@ -509,10 +712,56 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         min-height: 28px;
         font-size: {scale['body']}px;
     }}
-    QComboBox:hover, QLineEdit:hover, QSpinBox:hover,
-    QComboBox:focus, QLineEdit:focus, QSpinBox:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
-        padding: {"4px 8px" if is_hc else "5px 9px"};
+    QSpinBox {{
+        padding: 6px 36px 6px 10px;
+        min-height: 30px;
+    }}
+    QComboBox:hover, QLineEdit:hover, QSpinBox:hover {{
+        border: 1px solid {tokens.border_strong};
+    }}
+    QComboBox:focus, QLineEdit:focus, QSpinBox:focus,
+    QComboBox[kbFocus="true"]:focus, QLineEdit[kbFocus="true"]:focus, QSpinBox[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        padding: 5px 9px;
+    }}
+    QSpinBox:focus, QSpinBox[kbFocus="true"]:focus {{
+        padding: 5px 35px 5px 9px;
+    }}
+    QComboBox:disabled, QLineEdit:disabled, QSpinBox:disabled {{
+        background-color: {tokens.disabled_bg};
+        color: {tokens.disabled_text};
+        border: 1px solid {tokens.border};
+    }}
+    QSpinBox::up-button, QSpinBox::down-button {{
+        subcontrol-origin: border;
+        width: 28px;
+        background-color: {tokens.surface_interactive};
+        border-left: 1px solid {tokens.border};
+    }}
+    QSpinBox::up-button {{
+        subcontrol-position: top right;
+        border-top-right-radius: 7px;
+        border-bottom: 1px solid {tokens.border};
+    }}
+    QSpinBox::down-button {{
+        subcontrol-position: bottom right;
+        border-bottom-right-radius: 7px;
+    }}
+    QSpinBox::up-button:hover, QSpinBox::down-button:hover {{
+        background-color: {tokens.surface_pressed};
+    }}
+    QSpinBox::up-button:pressed, QSpinBox::down-button:pressed {{
+        background-color: {tokens.border_strong};
+    }}
+    QSpinBox::up-arrow {{
+        image: url({chevron_up_path});
+        width: 12px;
+        height: 12px;
+    }}
+    QSpinBox::down-arrow {{
+        image: url({chevron_path});
+        width: 12px;
+        height: 12px;
     }}
     QComboBox::drop-down {{
         subcontrol-origin: padding;
@@ -521,12 +770,12 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         width: 28px;
     }}
     QComboBox::down-arrow {{
-        image: url({_CHEVRON_SVG_PATH});
+        image: url({chevron_path});
         width: 12px;
         height: 12px;
     }}
     QComboBox QAbstractItemView {{
-        background-color: {tokens.surface_elevated};
+        background-color: {tokens.surface};
         color: {tokens.text_primary};
         border: 1px solid {tokens.border_strong};
         selection-background-color: {tokens.primary};
@@ -540,6 +789,7 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         font-size: {scale['body']}px;
         font-weight: 600;
         padding: 4px 0px;
+        outline: none;
     }}
     QCheckBox::indicator {{
         width: 22px;
@@ -548,39 +798,61 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         border: 1px solid {tokens.border_strong};
         background-color: {tokens.surface_elevated};
     }}
-    QCheckBox::indicator:hover, QCheckBox:focus::indicator {{
-        border: {focus_w} solid {tokens.focus_ring};
+    QCheckBox::indicator:hover {{
+        border: 1px solid {tokens.focus_ring};
+    }}
+    QCheckBox[kbFocus="true"]:focus::indicator {{
+        border: 2px solid {tokens.focus_ring};
     }}
     QCheckBox::indicator:checked {{
+        image: url({_CHECK_WHITE_SVG_PATH});
         background-color: {tokens.primary};
         border: 1px solid {tokens.primary};
     }}
-    QCheckBox:focus {{
+    QCheckBox[kbFocus="true"]:focus {{
         color: {tokens.focus_ring};
     }}
+    QCheckBox:disabled {{
+        color: {tokens.disabled_text};
+    }}
 
-    /* Sliders */
+    /* Sliders: slim 6px groove, primary fill, clean 18px round handle */
+    QSlider {{
+        min-height: 24px;
+    }}
     QSlider::groove:horizontal {{
-        height: 8px;
+        height: 6px;
         background-color: {tokens.surface_elevated};
         border: 1px solid {tokens.border};
-        border-radius: 4px;
+        border-radius: 3px;
     }}
     QSlider::sub-page:horizontal {{
+        height: 6px;
         background-color: {tokens.primary};
-        border-radius: 4px;
+        border: 1px solid {tokens.primary};
+        border-radius: 3px;
+    }}
+    QSlider::add-page:horizontal {{
+        height: 6px;
+        background-color: {tokens.surface_elevated};
+        border: 1px solid {tokens.border};
+        border-radius: 3px;
     }}
     QSlider::handle:horizontal {{
-        background-color: {tokens.text_primary};
+        background-color: {tokens.surface};
         border: 2px solid {tokens.primary};
-        width: 20px;
-        height: 20px;
+        width: 14px;
+        height: 14px;
         margin: -7px 0;
-        border-radius: 10px;
+        border-radius: 9px;
     }}
-    QSlider::handle:horizontal:hover, QSlider:focus::handle:horizontal {{
+    QSlider::handle:horizontal:hover {{
+        background-color: {tokens.primary_hover};
+        border: 2px solid {tokens.primary_hover};
+    }}
+    QSlider[kbFocus="true"]:focus::handle:horizontal {{
         background-color: {tokens.focus_ring};
-        border: 3px solid {tokens.focus_ring};
+        border: 2px solid {tokens.focus_ring};
     }}
 
     /* Progress Bar */
@@ -615,10 +887,15 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         border-top-right-radius: 10px;
         font-weight: 600;
     }}
-    QTabBar::tab:hover, QTabBar::tab:focus {{
-        border: {focus_w} solid {tokens.focus_ring};
+    QTabBar::tab:hover {{
+        color: {tokens.text_primary};
+        border: 1px solid {tokens.border_strong};
         border-bottom: none;
-        padding: {"8px 18px" if is_hc else "9px 19px"};
+    }}
+    QTabBar::tab[kbFocus="true"]:focus {{
+        border: 2px solid {tokens.focus_ring};
+        border-bottom: none;
+        padding: 9px 19px;
     }}
     QTabBar::tab:selected {{
         background-color: {tokens.primary};

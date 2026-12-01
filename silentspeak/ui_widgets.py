@@ -1,7 +1,7 @@
 """Reusable accessible PyQt6 widgets for SilentSpeak Live Translation UI."""
 
 from typing import Callable, List, Optional
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QDialog,
@@ -148,6 +148,10 @@ class CameraSurface(QFrame):
         self._tokens: ThemeTokens = DARK_TOKENS
         self._border_state: str = "idle"
         self._is_running: bool = False
+        self._starting_dots: int = 0
+        self._starting_timer = QTimer(self)
+        self._starting_timer.setInterval(350)
+        self._starting_timer.timeout.connect(self._tick_starting_animation)
 
         self.setMinimumSize(560, 380)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -158,16 +162,22 @@ class CameraSurface(QFrame):
 
         # Layer 0: Live Video QLabel
         self.video_label = QLabel()
+        self.video_label.setObjectName("CameraVideoLabel")
         self.video_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.video_label.setStyleSheet("background-color: transparent; border: none;")
+        self.video_label.setStyleSheet(
+            "QLabel#CameraVideoLabel { background-color: transparent; border: none; }"
+        )
         self.video_label.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         self._stack.addWidget(self.video_label)
 
-        # Layer 1: Friendly Empty State inside a dark semi-transparent rounded card
+        # Layer 1: Friendly Empty State inside a themed semi-transparent rounded card
         self.empty_state = QWidget()
-        self.empty_state.setStyleSheet("background-color: transparent;")
+        self.empty_state.setObjectName("CameraEmptyState")
+        self.empty_state.setStyleSheet(
+            "QWidget#CameraEmptyState { background-color: transparent; }"
+        )
         empty_outer = QVBoxLayout(self.empty_state)
         empty_outer.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -213,10 +223,13 @@ class CameraSurface(QFrame):
         empty_outer.addWidget(self.empty_card, alignment=Qt.AlignmentFlag.AlignCenter)
         self._stack.addWidget(self.empty_state)
 
-        # Layer 2: Floating HUD Overlay (dark semi-transparent rounded card containers)
+        # Layer 2: Floating HUD Overlay
         self.hud_layer = QWidget()
+        self.hud_layer.setObjectName("CameraHudLayer")
         self.hud_layer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.hud_layer.setStyleSheet("background-color: transparent;")
+        self.hud_layer.setStyleSheet(
+            "QWidget#CameraHudLayer { background-color: transparent; }"
+        )
         hud_vbox = QVBoxLayout(self.hud_layer)
         hud_vbox.setContentsMargins(14, 14, 14, 14)
         hud_vbox.setSpacing(8)
@@ -261,18 +274,47 @@ class CameraSurface(QFrame):
     def apply_tokens(self, tokens: ThemeTokens) -> None:
         self._tokens = tokens
         self.empty_icon.setPixmap(draw_camera_icon(72, tokens.focus_ring))
-        card_bg = "rgba(0, 0, 0, 210)" if tokens.name == "high_contrast" else "rgba(0, 0, 0, 178)"
+        is_light = tokens.name == "light"
+        empty_bg = "rgba(255, 255, 255, 240)" if is_light else "rgba(19, 28, 49, 232)"
+        hud_bg = "rgba(255, 255, 255, 224)" if is_light else "rgba(11, 17, 32, 200)"
         self.empty_card.setStyleSheet(
-            f"QFrame#CameraEmptyCard {{ background-color: {card_bg}; "
-            "border: none; border-radius: 16px; }"
+            f"QFrame#CameraEmptyCard {{ background-color: {empty_bg}; "
+            f"border: 1px solid {tokens.border}; border-radius: 16px; }}"
         )
         self.top_hud_card.setStyleSheet(
-            f"QFrame#CameraHudCard {{ background-color: {card_bg}; "
-            "border: none; border-radius: 12px; }"
+            f"QFrame#CameraHudCard {{ background-color: {hud_bg}; "
+            f"border: 1px solid {tokens.border}; border-radius: 12px; }}"
         )
         self._apply_border_state(self._border_state, force=True)
 
+    def _tick_starting_animation(self) -> None:
+        self._starting_dots = (self._starting_dots % 3) + 1
+        self.empty_title.setText(f"Starting camera{'.' * self._starting_dots}")
+
+    def set_starting(self) -> None:
+        self._is_running = False
+        self._starting_dots = 3
+        self.video_label.setPixmap(QPixmap())
+        self.video_label.clear()
+        self.video_label.setVisible(False)
+        self.hud_layer.setVisible(False)
+        self.tip_pill.setVisible(False)
+        self.empty_title.setText("Starting camera…")
+        self.empty_subtitle.setText(
+            "Opening your local webcam and preparing sign recognition. Please wait…"
+        )
+        self.empty_start_btn.setText("⏳  Starting camera…")
+        self.empty_start_btn.setEnabled(False)
+        self.empty_start_btn.setObjectName("PrimaryBtn")
+        self.empty_start_btn.style().unpolish(self.empty_start_btn)
+        self.empty_start_btn.style().polish(self.empty_start_btn)
+        self.empty_state.setVisible(True)
+        self.empty_state.raise_()
+        self._apply_border_state("idle", force=True)
+        self._starting_timer.start()
+
     def set_idle(self, message: Optional[str] = None) -> None:
+        self._starting_timer.stop()
         self._is_running = False
         self.video_label.setPixmap(QPixmap())
         self.video_label.clear()
@@ -289,6 +331,7 @@ class CameraSurface(QFrame):
                 "Sit in good light, keep your hands inside the frame, and press Start Camera."
             )
         self.empty_start_btn.setText("▶  Start Camera")
+        self.empty_start_btn.setEnabled(True)
         self.empty_start_btn.setObjectName("PrimaryBtn")
         self.empty_start_btn.style().unpolish(self.empty_start_btn)
         self.empty_start_btn.style().polish(self.empty_start_btn)
@@ -297,7 +340,9 @@ class CameraSurface(QFrame):
         self._apply_border_state("idle", force=True)
 
     def set_running(self) -> None:
+        self._starting_timer.stop()
         self._is_running = True
+        self.empty_start_btn.setEnabled(True)
         self.video_label.setPixmap(QPixmap())
         self.video_label.setVisible(True)
         self.empty_state.setVisible(False)
@@ -312,7 +357,10 @@ class CameraSurface(QFrame):
         )
 
     def set_error_state(self, message: str) -> None:
+        self._starting_timer.stop()
         self._is_running = False
+        self.empty_start_btn.setText("▶  Start Camera")
+        self.empty_start_btn.setEnabled(True)
         self.video_label.setPixmap(QPixmap())
         self.video_label.clear()
         self.video_label.setVisible(False)
@@ -338,43 +386,41 @@ class CameraSurface(QFrame):
             return
 
         t = self._tokens
-        is_hc = t.name == "high_contrast"
         if hand_detected:
             self.hand_chip.setText("✋ Hand detected")
-            hand_border = "none" if is_hc else f"1px solid {t.success}"
             self.hand_chip.setStyleSheet(
                 f"background-color: {t.success_bg}; color: {t.success_text}; "
-                f"border: {hand_border}; border-radius: 10px; "
+                f"border: 1px solid {t.success}; border-radius: 10px; "
                 "padding: 5px 10px; font-weight: 700;"
             )
         else:
             self.hand_chip.setText("✋ Show hand")
             self.hand_chip.setStyleSheet(
                 f"background-color: {t.surface_elevated}; color: {t.text_secondary}; "
-                "border: none; border-radius: 10px; padding: 5px 10px; font-weight: 600;"
+                f"border: 1px solid {t.border}; border-radius: 10px; padding: 5px 10px; font-weight: 600;"
             )
 
         lip_active = bool(lip_cue and lip_cue not in ("Neutral", "—", "Idle", "None"))
         if lip_active:
             self.lip_chip.setText(f"👄 Lip-cue: {lip_cue}")
-            lip_border = "none" if is_hc else f"1px solid {t.focus_ring}"
             self.lip_chip.setStyleSheet(
                 f"background-color: {t.surface_elevated}; color: {t.text_primary}; "
-                f"border: {lip_border}; border-radius: 10px; "
+                f"border: 1px solid {t.focus_ring}; border-radius: 10px; "
                 "padding: 5px 10px; font-weight: 700;"
             )
         else:
             self.lip_chip.setText("👄 Lip-cue active" if lip_cue else "👄 Lip-cue idle")
             self.lip_chip.setStyleSheet(
                 f"background-color: {t.surface_elevated}; color: {t.text_secondary}; "
-                "border: none; border-radius: 10px; padding: 5px 10px; font-weight: 600;"
+                f"border: 1px solid {t.border}; border-radius: 10px; padding: 5px 10px; font-weight: 600;"
             )
 
         if tip:
             self.tip_pill.setText(f"💡 {tip}")
-            tip_border = "none" if is_hc else f"1px solid {t.border}"
+            tip_bg = "rgba(255, 255, 255, 235)" if t.name == "light" else "rgba(11, 17, 32, 215)"
+            tip_border = f"1px solid {t.border_strong}"
             self.tip_pill.setStyleSheet(
-                f"background-color: rgba(0, 0, 0, 195); color: {t.text_primary}; "
+                f"background-color: {tip_bg}; color: {t.text_primary}; "
                 f"border: {tip_border}; border-radius: 12px; "
                 "padding: 7px 14px; font-weight: 600;"
             )
@@ -389,7 +435,6 @@ class CameraSurface(QFrame):
             return
         self._border_state = state
         t = self._tokens
-        is_hc = t.name == "high_contrast"
 
         if state == "ready":
             border_color = t.success
@@ -408,19 +453,18 @@ class CameraSurface(QFrame):
             badge_bg, badge_fg = t.danger_bg, t.danger_text
         else:
             border_color = t.border
-            border_css = "none" if is_hc else f"1px solid {t.border}"
+            border_css = f"1px solid {t.border}"
             self.state_badge.setText("● Camera idle")
             badge_bg, badge_fg = t.surface_elevated, t.text_secondary
 
-        surface_bg = t.surface if (is_hc and state == "idle") else t.video_bg
         self.setStyleSheet(
-            f"QFrame#CameraSurface {{ background-color: {surface_bg}; "
+            f"QFrame#CameraSurface {{ background-color: {t.video_bg}; "
             f"border: {border_css}; border-radius: 12px; }}"
         )
-        badge_border = border_color if state != "idle" else ("none" if is_hc else t.border)
+        badge_border = border_color if state != "idle" else t.border
         self.state_badge.setStyleSheet(
             f"background-color: {badge_bg}; color: {badge_fg}; "
-            f"border: {'none' if badge_border == 'none' else '1px solid ' + badge_border}; "
+            f"border: 1px solid {badge_border}; "
             "border-radius: 10px; padding: 5px 10px; font-weight: 700;"
         )
 
@@ -612,7 +656,7 @@ class OnboardingOverlay(QFrame):
         self.reset_and_show()
 
     def apply_tokens(self, tokens: ThemeTokens) -> None:
-        scrim = "rgba(0, 0, 0, 232)" if tokens.name == "high_contrast" else "rgba(7, 11, 20, 210)"
+        scrim = "rgba(15, 23, 42, 165)" if tokens.name == "light" else "rgba(7, 11, 20, 210)"
         self.setStyleSheet(f"QFrame#OnboardingBackdrop {{ background-color: {scrim}; }}")
 
     def reset_and_show(self) -> None:
