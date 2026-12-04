@@ -59,6 +59,9 @@ class InferenceConfig:
     cooldown_frames: int = 15
     pause_speak_sec: float = 1.5
     frame_skip: int = 1
+    retrain_arch: str = "compact_cnn_bigru"
+    min_samples_per_class: int = 30
+    min_samples_hard_limit: int = 3
 
 
 @dataclass
@@ -100,6 +103,21 @@ class SilentSpeakConfig:
     def resolve(self, rel_or_abs: str) -> Path:
         p = Path(rel_or_abs)
         return p if p.is_absolute() else (self.root_dir / p)
+
+    def model_bundle_paths(self) -> Dict[str, Path]:
+        """Return unified model, checkpoint, class map, metadata, and backup paths."""
+        onnx_path = self.resolve(self.inference.model_path)
+        classes_path = self.resolve(self.inference.classes_path)
+        pt_path = onnx_path.with_suffix(".pt")
+        meta_path = onnx_path.with_suffix(".meta.json")
+        backup_dir = onnx_path.parent / "backups"
+        return {
+            "onnx": onnx_path,
+            "pt": pt_path,
+            "classes": classes_path,
+            "meta": meta_path,
+            "backup_dir": backup_dir,
+        }
 
     def ensure_dirs(self) -> None:
         for d in [

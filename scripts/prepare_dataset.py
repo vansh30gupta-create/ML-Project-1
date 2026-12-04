@@ -1,14 +1,17 @@
-"""Dataset preparation, safe group-aware splitting, and signer-invariant augmentation."""
+"""Unified leak-free dataset preparation, stable class indices, and webcam-aware augmentation."""
+
+from __future__ import annotations
 
 import argparse
 import csv
 import json
+import logging
 import re
 import shutil
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 
@@ -17,7 +20,29 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from silentspeak.config import load_config  # noqa: E402
-from silentspeak.features import RAW_FEATURE_DIM, SEQ_LEN, convert_258_to_153, normalize  # noqa: E402
+from silentspeak.features import (  # noqa: E402
+    RAW_FEATURE_DIM,
+    SEQ_LEN,
+    convert_258_to_153,
+    mirror_raw_sequence,
+    normalize,
+    temporal_subcrop_sequence,
+)
+
+
+def _setup_loggers(log_dir: Path) -> logging.Logger:
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log = logging.getLogger("silentspeak.prepare")
+    if not log.handlers:
+        log.setLevel(logging.INFO)
+        fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
+        fh = logging.FileHandler(log_dir / "training.log", encoding="utf-8")
+        fh.setFormatter(fmt)
+        sh = logging.StreamHandler(sys.stdout)
+        sh.setFormatter(fmt)
+        log.addHandler(fh)
+        log.addHandler(sh)
+    return log
 
 
 def import_external_processed(
@@ -53,38 +78,126 @@ def import_external_processed(
     return imported
 
 
-def load_raw_sequences(raw_dir: Path) -> Tuple[np.ndarray, np.ndarray, np.ndarray, List[str]]:
-    """Load (N, 30, 153) raw sequences, string labels, and session/signer groups."""
-    X_list: List[np.ndarray] = []
-    y_list: List[str] = []
-    groups: List[str] = []
+def resolve_stable_classes(
+    existing_classes_path: Optional[Path],
+    discovered_labels: List[str],
+) -> List[str]:
+    """Preserve existing class index ordering and append any new classes deterministically."""
+    present_set = set(discovered_labels)
+    ordered: List[str] = []
+    if existing_classes_path is not None and existing_classes_path.exists():
+        try:
+            existing = [
+                str(c) for c in json.loads(existing_classes_path.read_text(encoding="utf-8"))
+            ]
+            for c in existing:
+                if c in present_set and c not in ordered:
+                    ordered.append(c)
+        except Exception:
+            ordered = []
 
+    new_labels = sorted([c for c in present_set if c not in ordered])
+    ordered.extend(new_labels)
+    return ordered
+
+
+def _is_valid_sequence(
+    arr: np.ndarray,
+    min_active_hand_frames: int = 8,
+    min_wrist_motion: float = 0.002,
+) -> Tuple[bool, str]:
+    pts = arr.reshape(SEQ_LEN, 51, 3)
+    lh = np.any(pts[:, 9:30, :] != 0.0, axis=(1, 2))
+    rh = np.any(pts[:, 30:51, :] != 0.0, axis=(1, 2))
+    active_cnt = int((lh | rh).sum())
+    if active_cnt < min_active_hand_frames:
+        return False, f"low_hand_frames={active_cnt}"
+    nz = pts[:, :, :2][np.any(pts != 0.0, axis=-1)]
+    if nz.size == 0 or float(nz.min()) < -0.4 or float(nz.max()) > 2.2:
+        return False, "out_of_bounds_landmarks"
+    motion = 0.0
+    for offset in (9, 30):
+        wrist = pts[:, offset, :2]
+        valid = np.any(wrist != 0.0, axis=-1)
+        pair_ok = valid[:-1] & valid[1:]
+        if np.any(pair_ok):
+            diffs = np.linalg.norm(wrist[1:][pair_ok] - wrist[:-1][pair_ok], axis=-1)
+            motion += float(diffs.mean())
+    if motion < min_wrist_motion:
+        return False, f"stationary_motion={motion:.5f}"
+    return True, "ok"
+
+
+def load_raw_sequences(
+    raw_dir: Path,
+    existing_classes_path: Optional[Path] = None,
+    min_samples_hard_limit: int = 1,
+    min_samples_warn: int = 30,
+    logger: Optional[logging.Logger] = None,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, List[str]]:
+    """Load clean (N, 30, 153) raw sequences, string labels, groups, and stable class list."""
     if not raw_dir.exists():
         raise FileNotFoundError(f"Raw data directory not found: {raw_dir}")
 
+    per_class: Dict[str, List[Tuple[np.ndarray, str]]] = {}
     class_dirs = sorted([d for d in raw_dir.iterdir() if d.is_dir()])
     for class_dir in class_dirs:
         label = class_dir.name
+        items: List[Tuple[np.ndarray, str]] = []
         for npy_file in sorted(class_dir.glob("*.npy")):
             arr = np.load(npy_file).astype(np.float32)
-            if arr.ndim != 2 or arr.shape[0] != SEQ_LEN:
+            if arr.ndim != 2 or arr.shape[0] != SEQ_LEN or not np.all(np.isfinite(arr)):
                 continue
             arr = convert_258_to_153(arr)
             if arr.shape[1] != RAW_FEATURE_DIM:
+                continue
+            ok, reason = _is_valid_sequence(arr)
+            if not ok:
+                if logger is not None:
+                    logger.info("Skipping low-quality sample %s/%s (%s)", label, npy_file.name, reason)
                 continue
             group = (
                 npy_file.stem.split("__")[0]
                 if "__" in npy_file.stem
                 else npy_file.stem.split("_")[0]
             )
-            X_list.append(arr)
-            y_list.append(label)
-            groups.append(group)
+            items.append((arr, group))
+        if items:
+            per_class[label] = items
 
-    if not X_list:
+    if not per_class:
         raise RuntimeError(f"No valid ({SEQ_LEN}, {RAW_FEATURE_DIM}) .npy samples found in {raw_dir}")
 
-    classes = sorted(list(set(y_list)))
+    too_few = [
+        f"'{lbl}' ({len(vals)} < {min_samples_hard_limit})"
+        for lbl, vals in per_class.items()
+        if len(vals) < min_samples_hard_limit
+    ]
+    if too_few:
+        raise ValueError(
+            "Cannot retrain: the following classes need at least "
+            f"{min_samples_hard_limit} valid samples: {', '.join(too_few)}"
+        )
+
+    for lbl, vals in per_class.items():
+        if len(vals) < min_samples_warn and logger is not None:
+            logger.warning(
+                "[WARN] Sign '%s' has %d samples (< recommended %d); collect more for higher stability.",
+                lbl,
+                len(vals),
+                min_samples_warn,
+            )
+
+    classes = resolve_stable_classes(existing_classes_path, list(per_class.keys()))
+    X_list: List[np.ndarray] = []
+    y_list: List[str] = []
+    groups: List[str] = []
+    for lbl in classes:
+        for arr, grp in per_class[lbl]:
+            X_list.append(arr)
+            y_list.append(lbl)
+            groups.append(grp)
+
     return np.stack(X_list, axis=0), np.array(y_list), np.array(groups), classes
 
 
@@ -138,43 +251,68 @@ def perform_group_aware_split(
     groups: np.ndarray,
     seed: int = 42,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Split samples into train/val/test safely across both multi-session and 1-10 sample classes."""
+    """Per-class deterministic session-disjoint split (keeps test strictly session-isolated)."""
     rng = np.random.default_rng(seed)
-    class_groups: Dict[int, set] = {}
-    class_indices: Dict[int, List[int]] = {}
-    for idx, (cls, grp) in enumerate(zip(y, groups)):
-        class_groups.setdefault(int(cls), set()).add(str(grp))
-        class_indices.setdefault(int(cls), []).append(idx)
+    class_indices: Dict[int, List[int]] = defaultdict(list)
+    for idx, cls_id in enumerate(y):
+        class_indices[int(cls_id)].append(idx)
 
-    multi_classes = [c for c, gs in class_groups.items() if len(gs) >= 3 and len(class_indices[c]) >= 12]
-    few_classes = [c for c in class_indices if c not in multi_classes]
+    tr_all: List[int] = []
+    val_all: List[int] = []
+    test_all: List[int] = []
 
-    tr_all, val_all, test_all = [], [], []
-    if multi_classes:
-        mask = np.isin(y, multi_classes)
-        orig_indices = np.where(mask)[0]
-        m_tr, m_val, m_test = _group_split_subset(X[mask], y[mask], groups[mask], seed)
-        tr_all.extend(orig_indices[m_tr].tolist())
-        val_all.extend(orig_indices[m_val].tolist())
-        test_all.extend(orig_indices[m_test].tolist())
+    for cls_id in sorted(class_indices.keys()):
+        idxs = class_indices[cls_id]
+        by_grp: Dict[str, List[int]] = defaultdict(list)
+        for i in idxs:
+            by_grp[str(groups[i])].append(i)
 
-    for c in few_classes:
-        idxs = np.array(class_indices[c], dtype=np.int64)
-        rng.shuffle(idxs)
-        cnt = len(idxs)
-        if cnt == 1:
-            tr_all.extend(idxs.tolist())
-            val_all.extend(idxs.tolist())
-        elif cnt <= 5:
-            tr_all.extend(idxs[:-1].tolist())
-            val_all.extend(idxs[-1:].tolist())
+        corpus_grps = sorted([g for g in by_grp if g.startswith("SESSION_")])
+        local_idxs = [i for g in sorted(by_grp) if not g.startswith("SESSION_") for i in by_grp[g]]
+
+        if len(corpus_grps) >= 3:
+            # Pure session-disjoint split for corpus classes
+            cands = [g for g in corpus_grps if 3 <= len(by_grp[g]) <= 6]
+            if len(cands) < 2:
+                cands = sorted(corpus_grps, key=lambda g: len(by_grp[g]))
+            rng.shuffle(cands)
+            te_grp = cands[0]
+            rem = [g for g in cands[1:] if g != te_grp] or [g for g in corpus_grps if g != te_grp]
+            va_grp = rem[0]
+            for g in corpus_grps:
+                if g == te_grp:
+                    test_all.extend(by_grp[g])
+                elif g == va_grp:
+                    val_all.extend(by_grp[g])
+                else:
+                    tr_all.extend(by_grp[g])
+            # Also split user-recorded local dashboard samples cleanly into train/val only
+            if local_idxs:
+                loc = np.array(local_idxs, dtype=np.int64)
+                rng.shuffle(loc)
+                n_val_loc = 1 if len(loc) >= 4 else 0
+                val_all.extend(loc[:n_val_loc].tolist())
+                tr_all.extend(loc[n_val_loc:].tolist())
         else:
-            n_val = max(1, int(round(0.15 * cnt)))
-            n_test = max(1, int(round(0.15 * cnt)))
-            n_tr = cnt - n_val - n_test
-            tr_all.extend(idxs[:n_tr].tolist())
-            val_all.extend(idxs[n_tr : n_tr + n_val].tolist())
-            test_all.extend(idxs[n_tr + n_val :].tolist())
+            # Dashboard-recorded single-signer / few-group class
+            arr_i = np.array(idxs, dtype=np.int64)
+            rng.shuffle(arr_i)
+            cnt = len(arr_i)
+            if cnt == 1:
+                tr_all.extend(arr_i.tolist())
+                val_all.extend(arr_i.tolist())
+            elif cnt <= 4:
+                tr_all.extend(arr_i[:-1].tolist())
+                val_all.extend(arr_i[-1:].tolist())
+            else:
+                n_val = max(1, int(round(0.20 * cnt)))
+                n_test = max(1, int(round(0.15 * cnt)))
+                if n_val + n_test >= cnt:
+                    n_val, n_test = 1, 1
+                n_tr = cnt - n_val - n_test
+                tr_all.extend(arr_i[:n_tr].tolist())
+                val_all.extend(arr_i[n_tr : n_tr + n_val].tolist())
+                test_all.extend(arr_i[n_tr + n_val :].tolist())
 
     return (
         np.array(tr_all, dtype=np.int64),
@@ -183,51 +321,152 @@ def perform_group_aware_split(
     )
 
 
-def augment_raw_sequence(seq: np.ndarray, rng: np.random.Generator, strong: bool = False) -> np.ndarray:
-    """Apply signer-invariant kinematic augmentations to raw (30, 153) sequence."""
-    out = seq.copy().reshape(SEQ_LEN, 51, 3)
+def _active_hand_frames(pts: np.ndarray) -> int:
+    lh_ok = np.any(pts[:, 9:30, :] != 0.0, axis=(1, 2))
+    rh_ok = np.any(pts[:, 30:51, :] != 0.0, axis=(1, 2))
+    return int((lh_ok | rh_ok).sum())
+
+
+def _simulate_webcam_closeup(out: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Simulate 4:3 desktop webcam framing: wider x-aspect, larger scale, below-frame clipping."""
+    orig = out.copy()
+    mask = np.any(out != 0.0, axis=-1)
+    sh_valid = np.any(out[:, 1:3, :] != 0.0, axis=-1)
+    if np.any(sh_valid):
+        anchor_xy = out[:, 1:3, :2][sh_valid].mean(axis=0)
+    else:
+        anchor_xy = np.array([0.5, 0.35], dtype=np.float32)
+
+    zoom = float(rng.uniform(1.35, 2.05))
+    aspect_x = float(rng.uniform(1.20, 1.38))
+    shift_x = float(rng.uniform(-0.04, 0.04))
+    shift_y = float(rng.uniform(0.02, 0.12))
+
+    cropped = out.copy()
+    cropped[:, :, 0] = (out[:, :, 0] - anchor_xy[0]) * (zoom * aspect_x) + 0.5 + shift_x
+    cropped[:, :, 1] = (out[:, :, 1] - anchor_xy[1]) * zoom + 0.38 + shift_y
+    cropped[:, :, 2] = out[:, :, 2] * zoom
+    out = np.where(mask[:, :, None], cropped, 0.0)
+
+    y_cut = float(rng.uniform(0.75, 0.95))
+    cand = out.copy()
+    for offset in (9, 30):
+        wrist_y = cand[:, offset, 1]
+        cand[wrist_y > y_cut, offset : offset + 21, :] = 0.0
+    if _active_hand_frames(cand) >= 8:
+        out = cand
+
+    if rng.random() < 0.5:
+        out[:, 7:9, :] = 0.0
+    else:
+        hip_mask = np.any(out[:, 7:9, :] != 0.0, axis=-1)
+        out[:, 7:9, 1] = np.where(hip_mask, np.clip(out[:, 7:9, 1], 0.95, 1.65), 0.0)
+    if _active_hand_frames(out) < 8:
+        return orig
+    return out
+
+
+def augment_raw_sequence(
+    seq: np.ndarray,
+    rng: np.random.Generator,
+    strong: bool = False,
+    apply_mirror: bool = False,
+    apply_subcrop: bool = False,
+    apply_closeup: bool = False,
+    apply_burst: bool = False,
+) -> np.ndarray:
+    """Apply webcam-realistic augmentations to a raw (30, 153) landmark sequence."""
+    base = seq.copy()
+    if apply_subcrop:
+        span = float(rng.uniform(0.42, 0.72))
+        start = float(rng.uniform(0.05, max(0.06, 0.90 - span)))
+        base = temporal_subcrop_sequence(base, start, min(1.0, start + span))
+    if apply_mirror:
+        base = mirror_raw_sequence(base)
+
+    out = base.reshape(SEQ_LEN, 51, 3)
+    if apply_closeup:
+        out = _simulate_webcam_closeup(out, rng)
+
+    if apply_burst:
+        lh_ok = np.any(out[:, 9:30, :] != 0.0, axis=(1, 2))
+        rh_ok = np.any(out[:, 30:51, :] != 0.0, axis=(1, 2))
+        active_idx = np.where(lh_ok | rh_ok)[0]
+        if len(active_idx) >= 12:
+            keep_len = int(rng.integers(10, min(23, len(active_idx) + 1)))
+            max_lo = max(0, len(active_idx) - keep_len)
+            lo = int(rng.integers(0, max_lo + 1)) if max_lo > 0 else 0
+            start_f = int(active_idx[lo])
+            end_f = int(active_idx[min(len(active_idx) - 1, lo + keep_len - 1)]) + 1
+            cand = out.copy()
+            if start_f > 0:
+                cand[:start_f, 9:51, :] = 0.0
+            if end_f < SEQ_LEN:
+                cand[end_f:, 9:51, :] = 0.0
+            if _active_hand_frames(cand) >= 8:
+                out = cand
+
     mask = np.any(out != 0.0, axis=-1)
 
-    # 1. Temporal speed stretch + small phase jitter (other signers sign faster/slower)
+    # 1. Temporal speed stretch
     if rng.random() < 0.8:
         speed = rng.uniform(0.76, 1.24) if strong else rng.uniform(0.84, 1.16)
-        new_len = max(12, int(SEQ_LEN * speed))
+        new_len = max(14, int(SEQ_LEN * speed))
         t_orig = np.linspace(0.0, 1.0, SEQ_LEN)
         t_new = np.linspace(0.0, 1.0, new_len)
         flat = out.reshape(SEQ_LEN, RAW_FEATURE_DIM)
-        stretched = np.column_stack([np.interp(t_new, t_orig, flat[:, j]) for j in range(RAW_FEATURE_DIM)])
+        stretched = np.column_stack(
+            [np.interp(t_new, t_orig, flat[:, j]) for j in range(RAW_FEATURE_DIM)]
+        )
         t_fixed = np.linspace(0.0, 1.0, SEQ_LEN)
         resampled = np.column_stack(
             [np.interp(t_fixed, t_new, stretched[:, j]) for j in range(RAW_FEATURE_DIM)]
         )
         out = resampled.reshape(SEQ_LEN, 51, 3).astype(np.float32)
-        if strong and rng.random() < 0.5:
-            shift_t = int(rng.integers(-2, 3))
-            if shift_t != 0:
-                out = np.roll(out, shift=shift_t, axis=0)
         mask = np.any(out != 0.0, axis=-1)
 
-    # 2. Small 2D camera roll rotation
+    # 2. Mild 2D roll rotation
     if rng.random() < 0.7:
-        max_deg = 11.0 if strong else 7.0
+        max_deg = 11.0 if strong else 9.0
         angle = np.deg2rad(rng.uniform(-max_deg, max_deg))
         c, s = np.cos(angle), np.sin(angle)
-        center = np.array([0.5, 0.5], dtype=np.float32)
-        xy = out[:, :, :2] - center
-        rx = xy[:, :, 0] * c - xy[:, :, 1] * s + center[0]
-        ry = xy[:, :, 0] * s + xy[:, :, 1] * c + center[1]
+        xy = out[:, :, :2] - 0.5
+        rx = xy[:, :, 0] * c - xy[:, :, 1] * s + 0.5
+        ry = xy[:, :, 0] * s + xy[:, :, 1] * c + 0.5
         out[:, :, 0] = np.where(mask, rx, 0.0)
         out[:, :, 1] = np.where(mask, ry, 0.0)
 
-    # 3. Anisotropic spatial scaling + position shift (different height/distance/camera framing)
+    # 3. Mild spatial scale + position shift
     if rng.random() < 0.75:
-        sx = rng.uniform(0.88, 1.14) if strong else rng.uniform(0.93, 1.07)
-        sy = rng.uniform(0.88, 1.14) if strong else rng.uniform(0.93, 1.07)
+        sx = rng.uniform(0.86, 1.14) if strong else rng.uniform(0.90, 1.10)
+        sy = rng.uniform(0.86, 1.14) if strong else rng.uniform(0.90, 1.10)
         scale_xyz = np.array([sx, sy, 0.5 * (sx + sy)], dtype=np.float32)
-        shift = rng.uniform(-0.035, 0.035, size=(1, 1, 3)).astype(np.float32)
+        shift = rng.uniform(-0.04, 0.04, size=(1, 1, 3)).astype(np.float32)
         out = np.where(mask[:, :, None], (out - 0.5) * scale_xyz + 0.5 + shift, 0.0)
 
-    # 4. Gaussian sensor noise
+    # 4. Hand-detection dropout (preserve >= 8 active hand frames)
+    r_drop = rng.random()
+    if not apply_burst and r_drop < 0.20:
+        side_offset = 9 if rng.random() < 0.5 else 30
+        other_offset = 30 if side_offset == 9 else 9
+        if np.any(out[:, other_offset : other_offset + 21, :] != 0.0):
+            cand = out.copy()
+            cand[:, side_offset : side_offset + 21, :] = 0.0
+            if _active_hand_frames(cand) >= 8:
+                out = cand
+                mask = np.any(out != 0.0, axis=-1)
+    elif not apply_burst and r_drop < 0.45:
+        drop_prob = float(rng.uniform(0.10, 0.28))
+        cand = out.copy()
+        for offset in (9, 30):
+            drop_frames = rng.random(SEQ_LEN) < drop_prob
+            if drop_frames.sum() <= SEQ_LEN // 2:
+                cand[drop_frames, offset : offset + 21, :] = 0.0
+        if _active_hand_frames(cand) >= 8:
+            out = cand
+            mask = np.any(out != 0.0, axis=-1)
+
+    # 5. Sensor noise
     if rng.random() < 0.75:
         std = 0.008 if strong else 0.006
         noise = rng.normal(0.0, std, size=out.shape).astype(np.float32)
@@ -237,25 +476,47 @@ def augment_raw_sequence(seq: np.ndarray, rng: np.random.Generator, strong: bool
 
 
 def prepare_dataset(
-    aug_multiplier: int = 4,
-    min_train_per_class: int = 70,
+    aug_multiplier: int = 5,
+    min_train_per_class: int = 128,
     seed: int = 42,
     import_source: bool = True,
+    existing_classes_path: Optional[Path] = None,
+    min_samples_hard_limit: Optional[int] = None,
+    min_samples_warn: Optional[int] = None,
 ) -> Dict[str, object]:
-    """Prepare dataset.npz with engineered features and class-balanced signer-invariant augmentation."""
+    """Prepare balanced, leak-free dataset.npz from all valid signs in raw_data_dir."""
     cfg = load_config()
     cfg.ensure_dirs()
+    log = _setup_loggers(cfg.root_dir / "logs")
     raw_dir = cfg.resolve(cfg.paths.raw_data_dir)
     processed_dir = cfg.resolve(cfg.paths.processed_data_dir)
+    cls_ref = existing_classes_path or cfg.resolve(cfg.inference.classes_path)
+
+    hard_min = (
+        int(min_samples_hard_limit)
+        if min_samples_hard_limit is not None
+        else int(cfg.inference.min_samples_hard_limit)
+    )
+    warn_min = (
+        int(min_samples_warn)
+        if min_samples_warn is not None
+        else int(cfg.inference.min_samples_per_class)
+    )
 
     if import_source:
         ext_proc = Path(r"D:\ML Project\silentspeak\data\processed")
         ext_man = Path(r"D:\ML Project\silentspeak\data\manifest.csv")
         copied = import_external_processed(ext_proc, ext_man, raw_dir)
         if copied > 0:
-            print(f"Imported {copied} ISL landmark sequences into {raw_dir}", flush=True)
+            log.info("Imported %d ISL landmark sequences into %s", copied, raw_dir)
 
-    X_raw, y_str, groups, classes = load_raw_sequences(raw_dir)
+    X_raw, y_str, groups, classes = load_raw_sequences(
+        raw_dir,
+        existing_classes_path=cls_ref,
+        min_samples_hard_limit=hard_min,
+        min_samples_warn=warn_min,
+        logger=log,
+    )
     class_to_idx = {c: i for i, c in enumerate(classes)}
     y_idx = np.array([class_to_idx[c] for c in y_str], dtype=np.int64)
 
@@ -264,23 +525,37 @@ def prepare_dataset(
     X_val_raw, y_val = X_raw[val_idx], y_idx[val_idx]
     X_test_raw, y_test = X_raw[test_idx], y_idx[test_idx]
 
-    # Balanced augmentation per class so 10-sample admin gestures match base-class representation
     rng = np.random.default_rng(seed)
-    tr_raw_list = [X_tr_raw]
-    tr_y_list = [y_tr]
+    X_tr_mir = np.stack([mirror_raw_sequence(s) for s in X_tr_raw], axis=0)
+    tr_raw_list = [X_tr_raw, X_tr_mir]
+    tr_y_list = [y_tr, y_tr.copy()]
     tr_counts = Counter(y_tr.tolist())
 
+    effective_min_train = max(70, int(min_train_per_class))
     for cls_id in range(len(classes)):
         cls_mask = np.where(y_tr == cls_id)[0]
         if len(cls_mask) == 0:
             continue
-        base_cnt = len(cls_mask)
-        target_total = max(base_cnt * (1 + aug_multiplier), min_train_per_class)
+        base_cnt = len(cls_mask) * 2
+        target_total = max(base_cnt + len(cls_mask) * max(1, aug_multiplier // 2), effective_min_train)
         needed_aug = max(0, target_total - base_cnt)
-        strong_aug = base_cnt <= 10
+        if needed_aug == 0:
+            continue
+        strong_aug = len(cls_mask) <= 12
         chosen = rng.choice(cls_mask, size=needed_aug, replace=True)
         aug_seqs = np.stack(
-            [augment_raw_sequence(X_tr_raw[i], rng, strong=strong_aug) for i in chosen],
+            [
+                augment_raw_sequence(
+                    X_tr_raw[src_i],
+                    rng,
+                    strong=strong_aug,
+                    apply_mirror=(k % 2 == 1),
+                    apply_subcrop=(k % 3 == 0),
+                    apply_closeup=(k % 2 == 0) or (k % 5 == 0),
+                    apply_burst=(k % 4 == 1),
+                )
+                for k, src_i in enumerate(chosen)
+            ],
             axis=0,
         )
         tr_raw_list.append(aug_seqs)
@@ -289,16 +564,28 @@ def prepare_dataset(
     X_tr_aug_raw = np.concatenate(tr_raw_list, axis=0)
     y_tr_aug = np.concatenate(tr_y_list, axis=0)
 
-    print(
-        f"Computing 454-dim engineered features (train={len(X_tr_aug_raw)}, "
-        f"val={len(X_val_raw)}, test={len(X_test_raw)}, classes={len(classes)})...",
-        flush=True,
+    log.info(
+        "Preparing unified features (train=%d, val=%d, test=%d, classes=%d)...",
+        len(X_tr_aug_raw),
+        len(X_val_raw),
+        len(X_test_raw),
+        len(classes),
     )
     X_train = normalize(X_tr_aug_raw)
     X_val = normalize(X_val_raw)
     X_test = normalize(X_test_raw) if len(X_test_raw) > 0 else X_val.copy()
     if len(X_test_raw) == 0:
         y_test = y_val.copy()
+
+    X_test_src = X_test_raw if len(X_test_raw) > 0 else X_val_raw
+    X_val_mir = normalize(np.stack([mirror_raw_sequence(s) for s in X_val_raw], axis=0))
+    X_test_mir = normalize(np.stack([mirror_raw_sequence(s) for s in X_test_src], axis=0))
+    X_val_sub = normalize(
+        np.stack([temporal_subcrop_sequence(s, 0.22, 0.72) for s in X_val_raw], axis=0)
+    )
+    X_test_sub = normalize(
+        np.stack([temporal_subcrop_sequence(s, 0.22, 0.72) for s in X_test_src], axis=0)
+    )
 
     out_npz = processed_dir / "dataset.npz"
     np.savez_compressed(
@@ -309,11 +596,16 @@ def prepare_dataset(
         y_val=y_val,
         X_test=X_test,
         y_test=y_test,
+        X_val_mir=X_val_mir,
+        X_test_mir=X_test_mir,
+        X_val_sub=X_val_sub,
+        X_test_sub=X_test_sub,
         classes=np.array(classes),
     )
 
     summary = {
         "num_classes": len(classes),
+        "classes": classes,
         "raw_total": int(len(X_raw)),
         "min_raw_per_class": int(min(tr_counts.values())) if tr_counts else 0,
         "train_samples": int(len(X_train)),
@@ -322,20 +614,23 @@ def prepare_dataset(
         "feature_dim": int(X_train.shape[-1]),
         "dataset_path": str(out_npz),
     }
-    print(json.dumps(summary, indent=2), flush=True)
+    (processed_dir / "split_manifest.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
+    print(json.dumps({k: v for k, v in summary.items() if k != "classes"}, indent=2), flush=True)
     return summary
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Prepare SilentSpeak dataset.")
-    parser.add_argument("--aug", type=int, default=4, help="Train augmentation multiplier")
-    parser.add_argument("--min-per-class", type=int, default=70, help="Min balanced train samples per class")
+    parser.add_argument("--aug", type=int, default=5, help="Train augmentation multiplier")
+    parser.add_argument("--min-per-class", type=int, default=128, help="Min train samples per class")
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     parser.add_argument("--no-import", action="store_true", help="Skip external import")
     args = parser.parse_args()
     prepare_dataset(
         aug_multiplier=args.aug,
-        min_train_per_class=args.min_per_class,
+        min_train_per_class=max(128, int(args.min_per_class)),
         seed=args.seed,
         import_source=not args.no_import,
     )

@@ -35,6 +35,7 @@ def qapp():
 @pytest.fixture()
 def isolated_window(qapp, tmp_path: Path, monkeypatch):
     """Create a SilentSpeakWindow backed by isolated tmp_path config/db/settings/manifest."""
+    monkeypatch.setenv("OFFLINETTS_TEST_MODE", "1")
     cfg = load_config()
     cfg.paths.database_path = str(tmp_path / "test_silentspeak.db")
     cfg.paths.raw_data_dir = str(tmp_path / "raw")
@@ -62,7 +63,7 @@ def isolated_window(qapp, tmp_path: Path, monkeypatch):
     win.onboarding_overlay._finish()
     win.show()
     qapp.processEvents()
-    # Silence TTS hardware volume during automated test runs
+    # Keep test speech silent even if the TTS backend changes.
     win.tts.set_volume(0.0)
     try:
         yield win, tmp_path
@@ -561,3 +562,62 @@ def test_settings_opens_in_two_column_layout_immediately(isolated_window) -> Non
     QApplication.processEvents()
     assert narrow._is_two_col is False
     narrow.close()
+
+
+def test_real_sign_directory_model_coverage_caching_and_highlighting(
+    qapp, tmp_path: Path, monkeypatch
+) -> None:
+    """Verify Sign Directory loads all 62 trained classes, caches media, and highlights matches."""
+    cfg = load_config()
+    cfg.paths.database_path = str(tmp_path / "dir_test.db")
+    cfg.app.enable_logging = False
+    monkeypatch.setattr(ui_settings_mod, "get_user_settings_path", lambda: tmp_path / "settings.json")
+
+    win = SilentSpeakWindow(cfg=cfg)
+    win.onboarding_overlay._finish()
+    win.tts.set_volume(0.0)
+    win.resize(1280, 720)
+    win.show()
+    qapp.processEvents()
+
+    try:
+        entries = win.directory_tab._entries
+        word_classes = json.loads(
+            (cfg.root_dir / "artifacts" / "models" / "classes.json").read_text(encoding="utf-8")
+        )
+        alpha_classes = json.loads(
+            (cfg.root_dir / "artifacts" / "models" / "alphabet_classes.json").read_text(
+                encoding="utf-8"
+            )
+        )
+
+        assert len(entries) == len(word_classes) + len(alpha_classes) == 62
+        assert {e.class_name for e in entries if e.model_type == "dynamic"} == set(word_classes)
+        assert {e.class_name for e in entries if e.model_type == "static"} == set(alpha_classes)
+        assert not any(e.class_name in {"Bye", "handsUp"} for e in entries)
+        assert len(win.directory_tab._thumb_cache) == 62
+        assert len(win.live_directory_panel._tiles) == 62
+
+        # Upper-right panel switches cleanly to Directory view and debounces active prediction highlights
+        win._right_dir_btn.click()
+        qapp.processEvents()
+        assert win._right_stack.currentWidget() is win.live_directory_panel
+
+        # Test ambiguous 'I' resolves cleanly per model_type
+        win._on_gesture_emitted("I", 0.91, "I")
+        deadline = time.perf_counter() + 0.35
+        while time.perf_counter() < deadline:
+            qapp.processEvents()
+            time.sleep(0.02)
+        assert win.live_directory_panel._highlighted_id == "word:13:I"
+        assert win.directory_tab._active_match_id == "word:13:I"
+
+        win._on_letter_emitted("I", 0.97)
+        deadline = time.perf_counter() + 0.35
+        while time.perf_counter() < deadline:
+            qapp.processEvents()
+            time.sleep(0.02)
+        assert win.live_directory_panel._highlighted_id == "alpha:08:I"
+        assert win.directory_tab._active_match_id == "alpha:08:I"
+    finally:
+        win.close()

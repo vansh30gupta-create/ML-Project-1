@@ -1,18 +1,21 @@
-"""Training pipeline for SilentSpeak sequence classifiers with ONNX export."""
+"""Unified training pipeline for SilentSpeak with atomic bundle swap & backup."""
+
+from __future__ import annotations
 
 import argparse
 import json
-import os
+import logging
 import sys
 import time
+import traceback
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn as nn
-from sklearn.metrics import balanced_accuracy_score
+from sklearn.metrics import balanced_accuracy_score, classification_report, confusion_matrix, f1_score
 from sklearn.utils.class_weight import compute_class_weight
 from torch.utils.data import DataLoader, TensorDataset
 
@@ -28,8 +31,23 @@ from silentspeak.model import (  # noqa: E402
     ONNXGestureClassifier,
     benchmark_onnx_latency,
     build_model,
-    export_to_onnx,
+    save_model_bundle,
 )
+
+
+def _setup_logger(log_dir: Path) -> logging.Logger:
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log = logging.getLogger("silentspeak.train")
+    if not log.handlers:
+        log.setLevel(logging.INFO)
+        fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
+        fh = logging.FileHandler(log_dir / "training.log", encoding="utf-8")
+        fh.setFormatter(fmt)
+        sh = logging.StreamHandler(sys.stdout)
+        sh.setFormatter(fmt)
+        log.addHandler(fh)
+        log.addHandler(sh)
+    return log
 
 
 class StandardizedModel(nn.Module):
@@ -61,7 +79,7 @@ def _apply_train_regularization(x: torch.Tensor) -> torch.Tensor:
 
 def _evaluate_loader(
     model: nn.Module, loader: DataLoader, criterion: nn.Module, device: torch.device
-) -> Tuple[float, float, float]:
+) -> Tuple[float, float, float, float]:
     model.eval()
     total_loss = 0.0
     all_preds, all_true = [], []
@@ -76,7 +94,8 @@ def _evaluate_loader(
     n = max(1, len(all_true))
     acc = float(np.mean(np.array(all_preds) == np.array(all_true)))
     bal_acc = float(balanced_accuracy_score(all_true, all_preds))
-    return total_loss / n, acc, bal_acc
+    macro_f1 = float(f1_score(all_true, all_preds, average="macro", zero_division=0))
+    return total_loss / n, acc, bal_acc, macro_f1
 
 
 def train_architecture(
@@ -90,8 +109,11 @@ def train_architecture(
     batch_size: int = 32,
     lr: float = 1e-3,
     seed: int = 42,
+    X_val_mir: Optional[np.ndarray] = None,
+    X_val_sub: Optional[np.ndarray] = None,
+    use_mixup: bool = False,
 ) -> Tuple[nn.Module, Dict[str, List[float]], float]:
-    """Train a single PyTorch architecture and return best standardized model + history."""
+    """Train a sequence classifier and select checkpoint by validation loss/accuracy."""
     torch.manual_seed(seed)
     np.random.seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -102,10 +124,32 @@ def train_architecture(
     X_tr_std = np.clip((X_train - mean) / std, -10.0, 10.0).astype(np.float32)
     X_val_std = np.clip((X_val - mean) / std, -10.0, 10.0).astype(np.float32)
 
-    train_ds = TensorDataset(torch.from_numpy(X_tr_std), torch.from_numpy(y_train))
-    val_ds = TensorDataset(torch.from_numpy(X_val_std), torch.from_numpy(y_val))
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
+    train_loader = DataLoader(
+        TensorDataset(torch.from_numpy(X_tr_std), torch.from_numpy(y_train)),
+        batch_size=batch_size,
+        shuffle=True,
+    )
+    val_loader = DataLoader(
+        TensorDataset(torch.from_numpy(X_val_std), torch.from_numpy(y_val)),
+        batch_size=batch_size,
+        shuffle=False,
+    )
+    mir_loader = None
+    if X_val_mir is not None and len(X_val_mir) == len(y_val):
+        X_mir_std = np.clip((X_val_mir - mean) / std, -10.0, 10.0).astype(np.float32)
+        mir_loader = DataLoader(
+            TensorDataset(torch.from_numpy(X_mir_std), torch.from_numpy(y_val)),
+            batch_size=batch_size,
+            shuffle=False,
+        )
+    sub_loader = None
+    if X_val_sub is not None and len(X_val_sub) == len(y_val):
+        X_sub_std = np.clip((X_val_sub - mean) / std, -10.0, 10.0).astype(np.float32)
+        sub_loader = DataLoader(
+            TensorDataset(torch.from_numpy(X_sub_std), torch.from_numpy(y_val)),
+            batch_size=batch_size,
+            shuffle=False,
+        )
 
     present_classes = np.unique(y_train)
     weights_arr = np.ones(num_classes, dtype=np.float32)
@@ -115,11 +159,11 @@ def train_architecture(
     class_weights = torch.tensor(weights_arr, dtype=torch.float32, device=device)
 
     core = build_model(arch=arch, input_dim=X_train.shape[-1], num_classes=num_classes).to(device)
-    optimizer = torch.optim.AdamW(core.parameters(), lr=lr, weight_decay=2e-4)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-        optimizer, T_max=epochs, eta_min=1e-5
-    )
+    wd = 1.5e-3 if arch == "compact_cnn_bigru" else 2e-4
+    optimizer = torch.optim.AdamW(core.parameters(), lr=lr, weight_decay=wd)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-5)
     criterion = nn.CrossEntropyLoss(weight=class_weights, label_smoothing=0.06)
+    val_criterion = nn.CrossEntropyLoss()
 
     history: Dict[str, List[float]] = {
         "train_loss": [],
@@ -127,12 +171,12 @@ def train_architecture(
         "train_acc": [],
         "val_acc": [],
     }
-    best_score = -1.0
+    best_sel = float("inf")
     best_val_acc = 0.0
-    best_val_loss = float("inf")
     best_state = None
     patience = 15
     no_improve = 0
+    min_sel_epoch = 12 if epochs >= 25 else max(1, epochs // 3)
 
     for epoch in range(1, epochs + 1):
         core.train()
@@ -144,10 +188,17 @@ def train_architecture(
             xb, yb = xb.to(device), yb.to(device)
             xb_reg = _apply_train_regularization(xb)
             optimizer.zero_grad()
-            logits = core(xb_reg)
-            loss = criterion(logits, yb)
+            if use_mixup and np.random.rand() < 0.25 and len(xb_reg) > 1:
+                lam = float(np.random.beta(0.4, 0.4))
+                perm = torch.randperm(len(xb_reg), device=device)
+                xb_mix = lam * xb_reg + (1.0 - lam) * xb_reg[perm]
+                logits = core(xb_mix)
+                loss = lam * criterion(logits, yb) + (1.0 - lam) * criterion(logits, yb[perm])
+            else:
+                logits = core(xb_reg)
+                loss = criterion(logits, yb)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(core.parameters(), max_norm=2.0)
+            torch.nn.utils.clip_grad_norm_(core.parameters(), max_norm=1.8)
             optimizer.step()
 
             tr_loss += float(loss.item()) * len(yb)
@@ -157,20 +208,33 @@ def train_architecture(
         scheduler.step()
         tr_loss /= max(1, tr_total)
         tr_acc = tr_correct / max(1, tr_total)
-        val_loss, val_acc, val_bal = _evaluate_loader(core, val_loader, criterion, device)
-        combo_score = 0.5 * val_acc + 0.5 * val_bal
+
+        v_loss, v_acc, v_bal, v_f1 = _evaluate_loader(core, val_loader, val_criterion, device)
+        losses = [v_loss]
+        f1s = [v_f1]
+        if mir_loader is not None:
+            m_loss, m_acc, _, m_f1 = _evaluate_loader(core, mir_loader, val_criterion, device)
+            losses.append(m_loss)
+            f1s.append(m_f1)
+        else:
+            m_acc = v_acc
+        if sub_loader is not None:
+            s_loss, _, _, s_f1 = _evaluate_loader(core, sub_loader, val_criterion, device)
+            losses.append(s_loss)
+            f1s.append(s_f1)
+
+        comb_loss = float(np.mean(losses))
+        mean_f1 = float(np.mean(f1s))
+        sel_score = comb_loss - 0.50 * mean_f1
 
         history["train_loss"].append(tr_loss)
-        history["val_loss"].append(val_loss)
+        history["val_loss"].append(comb_loss)
         history["train_acc"].append(tr_acc)
-        history["val_acc"].append(val_acc)
+        history["val_acc"].append(v_acc)
 
-        if combo_score > best_score or (
-            abs(combo_score - best_score) < 1e-6 and val_loss < best_val_loss
-        ):
-            best_score = combo_score
-            best_val_acc = val_acc
-            best_val_loss = val_loss
+        if (epoch >= min_sel_epoch and sel_score < best_sel - 1e-4) or best_state is None:
+            best_sel = sel_score
+            best_val_acc = 0.5 * v_acc + 0.5 * m_acc
             best_state = {k: v.detach().cpu().clone() for k, v in core.state_dict().items()}
             no_improve = 0
         else:
@@ -178,13 +242,13 @@ def train_architecture(
 
         if epoch % 5 == 0 or epoch == 1:
             print(
-                f"[{arch}] Epoch {epoch:02d}/{epochs} | "
-                f"train_acc={tr_acc:.3f} | val_acc={val_acc:.3f} bal={val_bal:.3f}",
+                f"[{arch}] Ep {epoch:02d}/{epochs} | tr_acc={tr_acc:.3f} | "
+                f"val_acc={v_acc:.3f} mir={m_acc:.3f} f1={mean_f1:.3f}",
                 flush=True,
             )
-        if no_improve >= patience and epoch >= 20:
+        if no_improve >= patience and epoch >= max(18, epochs // 2):
             print(
-                f"[{arch}] Early stopping at epoch {epoch} (best val_acc={best_val_acc:.3f})",
+                f"[{arch}] Early stop at ep {epoch} (best val_acc={best_val_acc:.3f})",
                 flush=True,
             )
             break
@@ -222,116 +286,234 @@ def save_training_curves(
     plt.close(fig)
 
 
-def run_training(arch: str = "all", epochs: int = 55, batch_size: int = 32, lr: float = 1e-3) -> None:
+def _save_eval_reports(
+    reports_dir: Path,
+    classes: List[str],
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    header_info: str,
+) -> Tuple[float, float, List[str]]:
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    acc = float(np.mean(y_pred == y_true))
+    macro_f1 = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
+    labels_all = list(range(len(classes)))
+    rep = classification_report(
+        y_true, y_pred, labels=labels_all, target_names=classes, digits=3, zero_division=0
+    )
+    weak: List[str] = []
+    cm = confusion_matrix(y_true, y_pred, labels=labels_all)
+    for i, cname in enumerate(classes):
+        sup = int(cm[i].sum())
+        if sup > 0:
+            rec = float(cm[i, i]) / sup
+            if rec < 0.85:
+                weak.append(f"{cname} ({rec:.1%}, n={sup})")
+
+    txt = (
+        f"{header_info}\n"
+        f"Test Accuracy: {acc:.2%} | Macro F1: {macro_f1:.2%} | Weak (<85%): {weak}\n\n"
+        f"{rep}\n"
+    )
+    (reports_dir / "retrain_evaluation_report.txt").write_text(txt, encoding="utf-8")
+
+    fig, ax = plt.subplots(figsize=(12, 10))
+    ax.imshow(cm, cmap="Blues")
+    ax.set_title(f"Confusion Matrix (Acc={acc:.1%}, MacroF1={macro_f1:.1%})")
+    ax.set_xticks(labels_all)
+    ax.set_yticks(labels_all)
+    ax.set_xticklabels(classes, rotation=90, fontsize=7)
+    ax.set_yticklabels(classes, fontsize=7)
+    plt.tight_layout()
+    fig.savefig(reports_dir / "confusion_matrix_retrain.png", dpi=150)
+    plt.close(fig)
+    return acc, macro_f1, weak
+
+
+def run_training(
+    arch: str = "auto",
+    epochs: int = 40,
+    batch_size: int = 48,
+    lr: float = 9e-4,
+    seed: int = 42,
+    strict_arch: bool = False,
+) -> Dict[str, object]:
     cfg = load_config()
     cfg.ensure_dirs()
+    log = _setup_logger(cfg.root_dir / "logs")
 
-    npz_path = cfg.resolve(cfg.paths.processed_data_dir) / "dataset.npz"
-    if not npz_path.exists():
-        raise FileNotFoundError(f"Dataset not found at {npz_path}. Run prepare_dataset.py first.")
-
-    data = np.load(npz_path)
-    X_train, y_train = data["X_train"], data["y_train"]
-    X_val, y_val = data["X_val"], data["y_val"]
-    X_test, y_test = data["X_test"], data["y_test"]
-    classes = [str(c) for c in data["classes"]]
-    num_classes = len(classes)
-
-    arches = ["cnn_bigru", "bilstm", "tcn_1d"] if arch == "all" else [arch]
-    histories: Dict[str, Dict[str, List[float]]] = {}
-    results: List[Dict[str, object]] = []
-    best_model = None
-    best_arch = None
-    best_score = -1.0
-
-    models_dir = cfg.resolve(cfg.paths.artifacts_dir) / "models"
-    metrics_dir = cfg.resolve(cfg.paths.artifacts_dir) / "metrics"
-    plots_dir = cfg.resolve(cfg.paths.artifacts_dir) / "plots"
-
-    cand_classes_json = models_dir / ".classes.staging.json"
-    with open(cand_classes_json, "w", encoding="utf-8") as f:
-        json.dump(classes, f, indent=2)
-
-    for candidate in arches:
-        t0 = time.perf_counter()
-        model, hist, val_acc = train_architecture(
-            candidate, X_train, y_train, X_val, y_val, num_classes,
-            epochs=epochs, batch_size=batch_size, lr=lr,
-        )
-        train_sec = time.perf_counter() - t0
-        histories[candidate] = hist
-
-        with torch.no_grad():
-            test_logits = model(torch.from_numpy(X_test))
-            test_preds = torch.argmax(test_logits, dim=-1).numpy()
-        test_acc = float(np.mean(test_preds == y_test))
-
-        cand_onnx = models_dir / f"{candidate}.onnx"
-        export_to_onnx(model, cand_onnx, seq_len=X_train.shape[1], input_dim=X_train.shape[2])
-        clf = ONNXGestureClassifier(cand_onnx, cand_classes_json)
-        latency = benchmark_onnx_latency(clf, seq_len=X_train.shape[1], input_dim=X_train.shape[2])
-
-        results.append(
-            {
-                "architecture": candidate,
-                "val_accuracy": round(val_acc, 4),
-                "test_accuracy": round(test_acc, 4),
-                "train_seconds": round(train_sec, 2),
-                "onnx_mean_ms": round(latency["mean_ms"], 3),
-                "onnx_p95_ms": round(latency["p95_ms"], 3),
-            }
-        )
-        print(
-            f"Summary [{candidate}] val_acc={val_acc:.2%} test_acc={test_acc:.2%} "
-            f"ONNX CPU={latency['mean_ms']:.2f} ms",
-            flush=True,
-        )
-
-        if val_acc > best_score:
-            best_score = val_acc
-            best_model = model
-            best_arch = candidate
-
-    assert best_model is not None and best_arch is not None
-    best_onnx = cfg.resolve(cfg.inference.model_path)
-    best_pt = models_dir / "silentspeak.pt"
-    torch.save(
-        {
-            "arch": best_arch,
-            "classes": classes,
-            "state_dict": best_model.state_dict(),
-            "input_dim": int(X_train.shape[2]),
-            "seq_len": int(X_train.shape[1]),
-        },
-        best_pt,
-    )
-    export_to_onnx(best_model, best_onnx, seq_len=X_train.shape[1], input_dim=X_train.shape[2])
-    classes_json = cfg.resolve(cfg.inference.classes_path)
-    os.replace(cand_classes_json, classes_json)
-
-    save_training_curves(histories, plots_dir / "training_curves.png")
-    with open(metrics_dir / "model_comparison.json", "w", encoding="utf-8") as f:
-        json.dump({"best_architecture": best_arch, "models": results}, f, indent=2)
-
-    db = SilentSpeakDB(cfg.resolve(cfg.paths.database_path))
     try:
-        best_test_acc = next(r["test_accuracy"] for r in results if r["architecture"] == best_arch)
-        db.register_model_version(
-            version=f"{cfg.app.version}-{best_arch}",
-            accuracy=float(best_test_acc),
-            file_path=str(best_onnx),
-        )
-    finally:
-        db.close()
+        npz_path = cfg.resolve(cfg.paths.processed_data_dir) / "dataset.npz"
+        if not npz_path.exists():
+            raise FileNotFoundError(
+                f"Dataset not found at {npz_path}. Run prepare_dataset.py first."
+            )
 
-    print(f"\nBest architecture: {best_arch} -> exported to {best_onnx}", flush=True)
+        data = np.load(npz_path)
+        X_train, y_train = data["X_train"], data["y_train"]
+        X_val, y_val = data["X_val"], data["y_val"]
+        X_test, y_test = data["X_test"], data["y_test"]
+        X_val_mir = data["X_val_mir"] if "X_val_mir" in data.files else None
+        X_val_sub = data["X_val_sub"] if "X_val_sub" in data.files else None
+        X_test_mir = data["X_test_mir"] if "X_test_mir" in data.files else None
+        classes = [str(c) for c in data["classes"]]
+        num_classes = len(classes)
+
+        bundle = cfg.model_bundle_paths()
+        metrics_dir = cfg.resolve(cfg.paths.artifacts_dir) / "metrics"
+        plots_dir = cfg.resolve(cfg.paths.artifacts_dir) / "plots"
+        reports_dir = cfg.root_dir / "reports"
+
+        preferred = getattr(cfg.inference, "retrain_arch", "compact_cnn_bigru")
+        if strict_arch:
+            arches = (
+                ["compact_cnn_bigru", "cnn_bigru", "bilstm"]
+                if arch == "all"
+                else [arch]
+            )
+        else:
+            arches = [preferred] if arch in ("auto", "tcn_1d") else (
+                ["compact_cnn_bigru", "cnn_bigru"] if arch == "all" else [arch]
+            )
+
+        histories: Dict[str, Dict[str, List[float]]] = {}
+        results: List[Dict[str, object]] = []
+        best_model = None
+        best_arch = None
+        best_score = -1.0
+
+        for candidate in arches:
+            t0 = time.perf_counter()
+            model, hist, val_acc = train_architecture(
+                candidate,
+                X_train,
+                y_train,
+                X_val,
+                y_val,
+                num_classes,
+                epochs=epochs,
+                batch_size=batch_size,
+                lr=lr,
+                seed=seed,
+                X_val_mir=X_val_mir,
+                X_val_sub=X_val_sub,
+                use_mixup=(candidate == "compact_cnn_bigru"),
+            )
+            train_sec = time.perf_counter() - t0
+            histories[candidate] = hist
+
+            eval_x = X_test_mir if X_test_mir is not None else X_test
+            with torch.no_grad():
+                test_preds = torch.argmax(model(torch.from_numpy(eval_x)), dim=-1).numpy()
+            test_acc = float(np.mean(test_preds == y_test))
+            results.append(
+                {
+                    "architecture": candidate,
+                    "val_accuracy": round(val_acc, 4),
+                    "test_accuracy": round(test_acc, 4),
+                    "train_seconds": round(train_sec, 2),
+                }
+            )
+            log.info(
+                "Candidate [%s] val_acc=%.2f%% test_acc=%.2f%% (%.1fs)",
+                candidate,
+                val_acc * 100.0,
+                test_acc * 100.0,
+                train_sec,
+            )
+            if val_acc > best_score:
+                best_score = val_acc
+                best_model = model
+                best_arch = candidate
+
+        assert best_model is not None and best_arch is not None
+
+        eval_x = X_test_mir if X_test_mir is not None else X_test
+        with torch.no_grad():
+            final_preds = torch.argmax(best_model(torch.from_numpy(eval_x)), dim=-1).numpy()
+        rep_acc, rep_f1, weak = _save_eval_reports(
+            reports_dir,
+            classes,
+            y_test,
+            final_preds,
+            header_info=f"Arch={best_arch} | Classes={num_classes} | Seed={seed}",
+        )
+
+        saved_paths = save_model_bundle(
+            model=best_model,
+            classes=classes,
+            onnx_path=bundle["onnx"],
+            classes_path=bundle["classes"],
+            arch=best_arch,
+            seq_len=int(X_train.shape[1]),
+            input_dim=int(X_train.shape[2]),
+            extra_meta={
+                "seed": seed,
+                "epochs": epochs,
+                "val_accuracy": round(best_score, 4),
+                "test_accuracy": round(rep_acc, 4),
+                "test_macro_f1": round(rep_f1, 4),
+                "weak_classes": weak,
+            },
+        )
+
+        clf = ONNXGestureClassifier(saved_paths["onnx"], saved_paths["classes"])
+        latency = benchmark_onnx_latency(
+            clf, seq_len=int(X_train.shape[1]), input_dim=int(X_train.shape[2])
+        )
+        save_training_curves(histories, plots_dir / "training_curves.png")
+        (metrics_dir / "model_comparison.json").write_text(
+            json.dumps({"best_architecture": best_arch, "models": results}, indent=2),
+            encoding="utf-8",
+        )
+
+        db = SilentSpeakDB(cfg.resolve(cfg.paths.database_path))
+        try:
+            db.register_model_version(
+                version=f"{cfg.app.version}-{best_arch}",
+                accuracy=float(rep_acc),
+                file_path=str(saved_paths["onnx"]),
+            )
+        finally:
+            db.close()
+
+        summary = {
+            "best_architecture": best_arch,
+            "num_classes": num_classes,
+            "onnx_path": str(saved_paths["onnx"]),
+            "classes_path": str(saved_paths["classes"]),
+            "meta_path": str(saved_paths["meta"]),
+            "backup_dir": str(saved_paths["backup_dir"]),
+            "test_accuracy": round(rep_acc, 4),
+            "test_macro_f1": round(rep_f1, 4),
+            "weak_classes": weak,
+            "onnx_mean_ms": round(latency["mean_ms"], 3),
+        }
+        log.info("Retrain complete: %s", json.dumps(summary))
+        print(f"\nBest architecture: {best_arch} -> exported to {saved_paths['onnx']}", flush=True)
+        return summary
+    except Exception as exc:
+        log.error("Training pipeline failed: %s\n%s", exc, traceback.format_exc())
+        raise
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train SilentSpeak gesture models.")
-    parser.add_argument("--arch", default="all", choices=["all", "cnn_bigru", "bilstm", "tcn_1d"])
-    parser.add_argument("--epochs", type=int, default=55)
-    parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument(
+        "--arch",
+        default="auto",
+        choices=["auto", "all", "compact_cnn_bigru", "cnn_bigru", "bilstm", "tcn_1d"],
+    )
+    parser.add_argument("--epochs", type=int, default=40)
+    parser.add_argument("--batch-size", type=int, default=48)
+    parser.add_argument("--lr", type=float, default=9e-4)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--strict-arch", action="store_true")
     args = parser.parse_args()
-    run_training(arch=args.arch, epochs=args.epochs, batch_size=args.batch_size, lr=args.lr)
+    run_training(
+        arch=args.arch,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        lr=args.lr,
+        seed=args.seed,
+        strict_arch=args.strict_arch,
+    )
