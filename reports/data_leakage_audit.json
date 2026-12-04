@@ -1,0 +1,76 @@
+{
+  "word_dataset": {
+    "train_vs_val": {
+      "exact_zero_dist_matches": 0,
+      "near_dup_dist_lt_1": 0,
+      "min_l2_distance": 6.598297,
+      "median_min_l2_distance": 43.6832
+    },
+    "train_vs_test": {
+      "exact_zero_dist_matches": 0,
+      "near_dup_dist_lt_1": 0,
+      "min_l2_distance": 7.775085,
+      "median_min_l2_distance": 53.6789
+    },
+    "val_vs_test": {
+      "exact_zero_dist_matches": 0,
+      "near_dup_dist_lt_1": 0,
+      "min_l2_distance": 9.020238,
+      "median_min_l2_distance": 58.917
+    },
+    "raw_classes_count": 38,
+    "classes_with_lt3_session_groups_using_sample_random_split": [
+      "Bye",
+      "handsUp"
+    ],
+    "class_session_group_counts": {
+      "Alright": 4,
+      "Bank": 5,
+      "Bye": 1,
+      "City": 5,
+      "Court": 5,
+      "Good afternoon": 5,
+      "Good evening": 5,
+      "Good Morning": 5,
+      "Good night": 5,
+      "Ground": 5,
+      "handsUp": 1,
+      "he": 5,
+      "Hello": 5,
+      "Hospital": 6,
+      "House": 6,
+      "How are you": 4,
+      "I": 5,
+      "India": 5,
+      "it": 5,
+      "Library": 5,
+      "Location": 5,
+      "Market": 6,
+      "Office": 5,
+      "Park": 6,
+      "Pleased": 4,
+      "Restaurant": 6,
+      "School": 5,
+      "she": 5,
+      "Store or Shop": 5,
+      "Street or Road": 6,
+      "Temple": 5,
+      "Thank you": 5,
+      "they": 4,
+      "Train Station": 5,
+      "University": 6,
+      "we": 4,
+      "you": 5,
+      "you (plural)": 4
+    },
+    "model_selection_audit": "scripts/train.py selects best checkpoint & best architecture using val_acc (not test_acc). However, perform_group_aware_split falls back to random sample-level split for classes with <3 session groups or <12 samples (2 of 38 classes)."
+  },
+  "alphabet_dataset": {
+    "train_files": 11470,
+    "val_files": 2877,
+    "identical_rel_paths_between_train_and_val": 0,
+    "exact_byte_duplicate_hashes_between_train_and_val": 0,
+    "sample_shared_pairs": [],
+    "model_selection_audit": "scripts/train_alphabet.py has no separate test set; val_ds was used for best-epoch checkpoint selection and reported in alphabet_metrics.json."
+  }
+}

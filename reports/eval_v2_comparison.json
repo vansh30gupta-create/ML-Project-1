@@ -1,0 +1,3105 @@
+{
+  "old_model": {
+    "path": "artifacts/models/silentspeak.onnx",
+    "train": {
+      "samples": 5760,
+      "top1_accuracy": 0.508,
+      "balanced_accuracy": 0.508,
+      "macro_f1": 0.5275,
+      "zero_accuracy_classes": [],
+      "below_85_classes": [
+        {
+          "class": "Bank",
+          "accuracy": 0.4125,
+          "f1": 0.1226
+        },
+        {
+          "class": "City",
+          "accuracy": 0.5813,
+          "f1": 0.6619
+        },
+        {
+          "class": "Court",
+          "accuracy": 0.4875,
+          "f1": 0.5843
+        },
+        {
+          "class": "Good Morning",
+          "accuracy": 0.1375,
+          "f1": 0.2304
+        },
+        {
+          "class": "Good afternoon",
+          "accuracy": 0.35,
+          "f1": 0.5
+        },
+        {
+          "class": "Good evening",
+          "accuracy": 0.0938,
+          "f1": 0.1714
+        },
+        {
+          "class": "Good night",
+          "accuracy": 0.125,
+          "f1": 0.2222
+        },
+        {
+          "class": "Ground",
+          "accuracy": 0.7937,
+          "f1": 0.7768
+        },
+        {
+          "class": "Hello",
+          "accuracy": 0.4188,
+          "f1": 0.3206
+        },
+        {
+          "class": "Hospital",
+          "accuracy": 0.45,
+          "f1": 0.6154
+        },
+        {
+          "class": "House",
+          "accuracy": 0.5813,
+          "f1": 0.3991
+        },
+        {
+          "class": "I",
+          "accuracy": 0.3688,
+          "f1": 0.5153
+        },
+        {
+          "class": "India",
+          "accuracy": 0.4938,
+          "f1": 0.6345
+        },
+        {
+          "class": "Library",
+          "accuracy": 0.3375,
+          "f1": 0.5023
+        },
+        {
+          "class": "Location",
+          "accuracy": 0.3375,
+          "f1": 0.4235
+        },
+        {
+          "class": "Office",
+          "accuracy": 0.4625,
+          "f1": 0.3169
+        },
+        {
+          "class": "Park",
+          "accuracy": 0.7188,
+          "f1": 0.7667
+        },
+        {
+          "class": "Pleased",
+          "accuracy": 0.4562,
+          "f1": 0.6008
+        },
+        {
+          "class": "Restaurant",
+          "accuracy": 0.2562,
+          "f1": 0.3886
+        },
+        {
+          "class": "Store or Shop",
+          "accuracy": 0.4875,
+          "f1": 0.4321
+        },
+        {
+          "class": "Temple",
+          "accuracy": 0.7937,
+          "f1": 0.5962
+        },
+        {
+          "class": "Thank you",
+          "accuracy": 0.6312,
+          "f1": 0.6372
+        },
+        {
+          "class": "Train Station",
+          "accuracy": 0.4813,
+          "f1": 0.4219
+        },
+        {
+          "class": "University",
+          "accuracy": 0.4375,
+          "f1": 0.5714
+        },
+        {
+          "class": "he",
+          "accuracy": 0.4562,
+          "f1": 0.5725
+        },
+        {
+          "class": "it",
+          "accuracy": 0.4938,
+          "f1": 0.6031
+        },
+        {
+          "class": "she",
+          "accuracy": 0.2812,
+          "f1": 0.4128
+        },
+        {
+          "class": "they",
+          "accuracy": 0.5,
+          "f1": 0.6531
+        },
+        {
+          "class": "we",
+          "accuracy": 0.4938,
+          "f1": 0.5267
+        },
+        {
+          "class": "you",
+          "accuracy": 0.3625,
+          "f1": 0.4957
+        },
+        {
+          "class": "you (plural)",
+          "accuracy": 0.4562,
+          "f1": 0.5817
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Store or Shop",
+          "predicted": "Market",
+          "count": 70
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "Bank",
+          "count": 64
+        },
+        {
+          "true": "Good evening",
+          "predicted": "Office",
+          "count": 62
+        },
+        {
+          "true": "Good evening",
+          "predicted": "Bank",
+          "count": 59
+        },
+        {
+          "true": "Pleased",
+          "predicted": "Bank",
+          "count": 59
+        },
+        {
+          "true": "Good night",
+          "predicted": "Bank",
+          "count": 57
+        },
+        {
+          "true": "Office",
+          "predicted": "Bank",
+          "count": 57
+        },
+        {
+          "true": "Good Morning",
+          "predicted": "Bank",
+          "count": 55
+        },
+        {
+          "true": "you",
+          "predicted": "Bank",
+          "count": 53
+        },
+        {
+          "true": "Good Morning",
+          "predicted": "Office",
+          "count": 52
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 160,
+          "accuracy_recall": 0.9437,
+          "precision": 0.6927,
+          "f1": 0.7989
+        },
+        "Bank": {
+          "support": 160,
+          "accuracy_recall": 0.4125,
+          "precision": 0.072,
+          "f1": 0.1226
+        },
+        "City": {
+          "support": 160,
+          "accuracy_recall": 0.5813,
+          "precision": 0.7686,
+          "f1": 0.6619
+        },
+        "Court": {
+          "support": 160,
+          "accuracy_recall": 0.4875,
+          "precision": 0.729,
+          "f1": 0.5843
+        },
+        "Good Morning": {
+          "support": 160,
+          "accuracy_recall": 0.1375,
+          "precision": 0.7097,
+          "f1": 0.2304
+        },
+        "Good afternoon": {
+          "support": 160,
+          "accuracy_recall": 0.35,
+          "precision": 0.875,
+          "f1": 0.5
+        },
+        "Good evening": {
+          "support": 160,
+          "accuracy_recall": 0.0938,
+          "precision": 1.0,
+          "f1": 0.1714
+        },
+        "Good night": {
+          "support": 160,
+          "accuracy_recall": 0.125,
+          "precision": 1.0,
+          "f1": 0.2222
+        },
+        "Ground": {
+          "support": 160,
+          "accuracy_recall": 0.7937,
+          "precision": 0.7605,
+          "f1": 0.7768
+        },
+        "Hello": {
+          "support": 160,
+          "accuracy_recall": 0.4188,
+          "precision": 0.2597,
+          "f1": 0.3206
+        },
+        "Hospital": {
+          "support": 160,
+          "accuracy_recall": 0.45,
+          "precision": 0.973,
+          "f1": 0.6154
+        },
+        "House": {
+          "support": 160,
+          "accuracy_recall": 0.5813,
+          "precision": 0.3039,
+          "f1": 0.3991
+        },
+        "How are you": {
+          "support": 160,
+          "accuracy_recall": 0.8625,
+          "precision": 0.9928,
+          "f1": 0.9231
+        },
+        "I": {
+          "support": 160,
+          "accuracy_recall": 0.3688,
+          "precision": 0.8551,
+          "f1": 0.5153
+        },
+        "India": {
+          "support": 160,
+          "accuracy_recall": 0.4938,
+          "precision": 0.8876,
+          "f1": 0.6345
+        },
+        "Library": {
+          "support": 160,
+          "accuracy_recall": 0.3375,
+          "precision": 0.9818,
+          "f1": 0.5023
+        },
+        "Location": {
+          "support": 160,
+          "accuracy_recall": 0.3375,
+          "precision": 0.5684,
+          "f1": 0.4235
+        },
+        "Market": {
+          "support": 160,
+          "accuracy_recall": 0.9563,
+          "precision": 0.4811,
+          "f1": 0.6402
+        },
+        "Office": {
+          "support": 160,
+          "accuracy_recall": 0.4625,
+          "precision": 0.241,
+          "f1": 0.3169
+        },
+        "Park": {
+          "support": 160,
+          "accuracy_recall": 0.7188,
+          "precision": 0.8214,
+          "f1": 0.7667
+        },
+        "Pleased": {
+          "support": 160,
+          "accuracy_recall": 0.4562,
+          "precision": 0.8795,
+          "f1": 0.6008
+        },
+        "Restaurant": {
+          "support": 160,
+          "accuracy_recall": 0.2562,
+          "precision": 0.8039,
+          "f1": 0.3886
+        },
+        "School": {
+          "support": 160,
+          "accuracy_recall": 0.9187,
+          "precision": 0.3858,
+          "f1": 0.5434
+        },
+        "Store or Shop": {
+          "support": 160,
+          "accuracy_recall": 0.4875,
+          "precision": 0.3881,
+          "f1": 0.4321
+        },
+        "Street or Road": {
+          "support": 160,
+          "accuracy_recall": 0.8688,
+          "precision": 0.7898,
+          "f1": 0.8274
+        },
+        "Temple": {
+          "support": 160,
+          "accuracy_recall": 0.7937,
+          "precision": 0.4774,
+          "f1": 0.5962
+        },
+        "Thank you": {
+          "support": 160,
+          "accuracy_recall": 0.6312,
+          "precision": 0.6433,
+          "f1": 0.6372
+        },
+        "Train Station": {
+          "support": 160,
+          "accuracy_recall": 0.4813,
+          "precision": 0.3756,
+          "f1": 0.4219
+        },
+        "University": {
+          "support": 160,
+          "accuracy_recall": 0.4375,
+          "precision": 0.8235,
+          "f1": 0.5714
+        },
+        "he": {
+          "support": 160,
+          "accuracy_recall": 0.4562,
+          "precision": 0.7684,
+          "f1": 0.5725
+        },
+        "it": {
+          "support": 160,
+          "accuracy_recall": 0.4938,
+          "precision": 0.7745,
+          "f1": 0.6031
+        },
+        "she": {
+          "support": 160,
+          "accuracy_recall": 0.2812,
+          "precision": 0.7759,
+          "f1": 0.4128
+        },
+        "they": {
+          "support": 160,
+          "accuracy_recall": 0.5,
+          "precision": 0.9412,
+          "f1": 0.6531
+        },
+        "we": {
+          "support": 160,
+          "accuracy_recall": 0.4938,
+          "precision": 0.5643,
+          "f1": 0.5267
+        },
+        "you": {
+          "support": 160,
+          "accuracy_recall": 0.3625,
+          "precision": 0.7838,
+          "f1": 0.4957
+        },
+        "you (plural)": {
+          "support": 160,
+          "accuracy_recall": 0.4562,
+          "precision": 0.8022,
+          "f1": 0.5817
+        }
+      }
+    },
+    "val": {
+      "samples": 138,
+      "top1_accuracy": 0.8478,
+      "balanced_accuracy": 0.8259,
+      "macro_f1": 0.7785,
+      "zero_accuracy_classes": [
+        "Alright",
+        "Good evening",
+        "Street or Road",
+        "we",
+        "you (plural)"
+      ],
+      "below_85_classes": [
+        {
+          "class": "Alright",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Court",
+          "accuracy": 0.4,
+          "f1": 0.4
+        },
+        {
+          "class": "Good evening",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "How are you",
+          "accuracy": 0.6667,
+          "f1": 0.8
+        },
+        {
+          "class": "Pleased",
+          "accuracy": 0.6667,
+          "f1": 0.5
+        },
+        {
+          "class": "Street or Road",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "we",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "you (plural)",
+          "accuracy": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Court",
+          "predicted": "Market",
+          "count": 3
+        },
+        {
+          "true": "we",
+          "predicted": "Pleased",
+          "count": 3
+        },
+        {
+          "true": "you (plural)",
+          "predicted": "you",
+          "count": 3
+        },
+        {
+          "true": "Good evening",
+          "predicted": "Good Morning",
+          "count": 2
+        },
+        {
+          "true": "Street or Road",
+          "predicted": "Court",
+          "count": 2
+        },
+        {
+          "true": "Alright",
+          "predicted": "Court",
+          "count": 1
+        },
+        {
+          "true": "Alright",
+          "predicted": "House",
+          "count": 1
+        },
+        {
+          "true": "Alright",
+          "predicted": "School",
+          "count": 1
+        },
+        {
+          "true": "Good evening",
+          "predicted": "City",
+          "count": 1
+        },
+        {
+          "true": "Good evening",
+          "predicted": "Office",
+          "count": 1
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Bank": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "City": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Court": {
+          "support": 5,
+          "accuracy_recall": 0.4,
+          "precision": 0.4,
+          "f1": 0.4
+        },
+        "Good Morning": {
+          "support": 2,
+          "accuracy_recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667
+        },
+        "Good afternoon": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good evening": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Good night": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Ground": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hello": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hospital": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "House": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "How are you": {
+          "support": 3,
+          "accuracy_recall": 0.6667,
+          "precision": 1.0,
+          "f1": 0.8
+        },
+        "I": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "India": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Library": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Location": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Market": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 0.625,
+          "f1": 0.7692
+        },
+        "Office": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Park": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Pleased": {
+          "support": 3,
+          "accuracy_recall": 0.6667,
+          "precision": 0.4,
+          "f1": 0.5
+        },
+        "Restaurant": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "School": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Store or Shop": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Street or Road": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Temple": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Thank you": {
+          "support": 6,
+          "accuracy_recall": 1.0,
+          "precision": 0.8571,
+          "f1": 0.9231
+        },
+        "Train Station": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "University": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "he": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "it": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "she": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "they": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "we": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667
+        },
+        "you (plural)": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "test_unmirrored": {
+      "samples": 141,
+      "top1_accuracy": 0.8865,
+      "balanced_accuracy": 0.8981,
+      "macro_f1": 0.8669,
+      "zero_accuracy_classes": [
+        "Alright"
+      ],
+      "below_85_classes": [
+        {
+          "class": "Alright",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Good night",
+          "accuracy": 0.8333,
+          "f1": 0.9091
+        },
+        {
+          "class": "I",
+          "accuracy": 0.8333,
+          "f1": 0.9091
+        },
+        {
+          "class": "Library",
+          "accuracy": 0.75,
+          "f1": 0.8571
+        },
+        {
+          "class": "Market",
+          "accuracy": 0.75,
+          "f1": 0.6
+        },
+        {
+          "class": "Restaurant",
+          "accuracy": 0.5,
+          "f1": 0.5714
+        },
+        {
+          "class": "Store or Shop",
+          "accuracy": 0.3333,
+          "f1": 0.5
+        },
+        {
+          "class": "she",
+          "accuracy": 0.3333,
+          "f1": 0.5
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Alright",
+          "predicted": "we",
+          "count": 4
+        },
+        {
+          "true": "Store or Shop",
+          "predicted": "Market",
+          "count": 3
+        },
+        {
+          "true": "Good night",
+          "predicted": "Good Morning",
+          "count": 1
+        },
+        {
+          "true": "I",
+          "predicted": "you",
+          "count": 1
+        },
+        {
+          "true": "Library",
+          "predicted": "Train Station",
+          "count": 1
+        },
+        {
+          "true": "Market",
+          "predicted": "Thank you",
+          "count": 1
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "Pleased",
+          "count": 1
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "it",
+          "count": 1
+        },
+        {
+          "true": "Store or Shop",
+          "predicted": "Bank",
+          "count": 1
+        },
+        {
+          "true": "she",
+          "predicted": "Restaurant",
+          "count": 1
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Bank": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "City": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Court": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good Morning": {
+          "support": 1,
+          "accuracy_recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667
+        },
+        "Good afternoon": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good evening": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good night": {
+          "support": 6,
+          "accuracy_recall": 0.8333,
+          "precision": 1.0,
+          "f1": 0.9091
+        },
+        "Ground": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hello": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hospital": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "House": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "How are you": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "I": {
+          "support": 6,
+          "accuracy_recall": 0.8333,
+          "precision": 1.0,
+          "f1": 0.9091
+        },
+        "India": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Library": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 1.0,
+          "f1": 0.8571
+        },
+        "Location": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Market": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 0.5,
+          "f1": 0.6
+        },
+        "Office": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Park": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Pleased": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "Restaurant": {
+          "support": 4,
+          "accuracy_recall": 0.5,
+          "precision": 0.6667,
+          "f1": 0.5714
+        },
+        "School": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Store or Shop": {
+          "support": 6,
+          "accuracy_recall": 0.3333,
+          "precision": 1.0,
+          "f1": 0.5
+        },
+        "Street or Road": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Temple": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Thank you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "Train Station": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "University": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "he": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "it": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "she": {
+          "support": 3,
+          "accuracy_recall": 0.3333,
+          "precision": 1.0,
+          "f1": 0.5
+        },
+        "they": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "we": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.4286,
+          "f1": 0.6
+        },
+        "you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "you (plural)": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        }
+      }
+    },
+    "test_mirrored": {
+      "samples": 141,
+      "top1_accuracy": 0.2979,
+      "balanced_accuracy": 0.2884,
+      "macro_f1": 0.2378,
+      "zero_accuracy_classes": [
+        "Bank",
+        "City",
+        "Court",
+        "Good Morning",
+        "Good afternoon",
+        "Good evening",
+        "Good night",
+        "Hello",
+        "Hospital",
+        "I",
+        "India",
+        "Library",
+        "Location",
+        "Office",
+        "Pleased",
+        "Restaurant",
+        "University",
+        "he",
+        "it",
+        "she",
+        "they",
+        "you",
+        "you (plural)"
+      ],
+      "below_85_classes": [
+        {
+          "class": "Alright",
+          "accuracy": 0.25,
+          "f1": 0.2222
+        },
+        {
+          "class": "Bank",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "City",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Court",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Good Morning",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Good afternoon",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Good evening",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Good night",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Hello",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Hospital",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "How are you",
+          "accuracy": 0.75,
+          "f1": 0.8571
+        },
+        {
+          "class": "I",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "India",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Library",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Location",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Market",
+          "accuracy": 0.75,
+          "f1": 0.5
+        },
+        {
+          "class": "Office",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Park",
+          "accuracy": 0.8,
+          "f1": 0.8889
+        },
+        {
+          "class": "Pleased",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Restaurant",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Store or Shop",
+          "accuracy": 0.3333,
+          "f1": 0.1905
+        },
+        {
+          "class": "Train Station",
+          "accuracy": 0.5,
+          "f1": 0.3636
+        },
+        {
+          "class": "University",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "he",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "it",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "she",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "they",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "you",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "you (plural)",
+          "accuracy": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Good night",
+          "predicted": "Bank",
+          "count": 6
+        },
+        {
+          "true": "I",
+          "predicted": "Bank",
+          "count": 6
+        },
+        {
+          "true": "Bank",
+          "predicted": "Store or Shop",
+          "count": 4
+        },
+        {
+          "true": "Court",
+          "predicted": "Alright",
+          "count": 4
+        },
+        {
+          "true": "Good afternoon",
+          "predicted": "Bank",
+          "count": 4
+        },
+        {
+          "true": "Good evening",
+          "predicted": "Bank",
+          "count": 4
+        },
+        {
+          "true": "Library",
+          "predicted": "Store or Shop",
+          "count": 4
+        },
+        {
+          "true": "Location",
+          "predicted": "Store or Shop",
+          "count": 4
+        },
+        {
+          "true": "Office",
+          "predicted": "Bank",
+          "count": 4
+        },
+        {
+          "true": "Store or Shop",
+          "predicted": "Market",
+          "count": 4
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 4,
+          "accuracy_recall": 0.25,
+          "precision": 0.2,
+          "f1": 0.2222
+        },
+        "Bank": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "City": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Court": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Good Morning": {
+          "support": 1,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Good afternoon": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Good evening": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Good night": {
+          "support": 6,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Ground": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Hello": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Hospital": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "House": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 0.5556,
+          "f1": 0.7143
+        },
+        "How are you": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 1.0,
+          "f1": 0.8571
+        },
+        "I": {
+          "support": 6,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "India": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Library": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Location": {
+          "support": 5,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Market": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 0.375,
+          "f1": 0.5
+        },
+        "Office": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Park": {
+          "support": 5,
+          "accuracy_recall": 0.8,
+          "precision": 1.0,
+          "f1": 0.8889
+        },
+        "Pleased": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Restaurant": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "School": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.6667,
+          "f1": 0.8
+        },
+        "Store or Shop": {
+          "support": 6,
+          "accuracy_recall": 0.3333,
+          "precision": 0.1333,
+          "f1": 0.1905
+        },
+        "Street or Road": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.5714,
+          "f1": 0.7273
+        },
+        "Temple": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.6667,
+          "f1": 0.8
+        },
+        "Thank you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "Train Station": {
+          "support": 4,
+          "accuracy_recall": 0.5,
+          "precision": 0.2857,
+          "f1": 0.3636
+        },
+        "University": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "he": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "it": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "she": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "they": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "we": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.6,
+          "f1": 0.75
+        },
+        "you": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "you (plural)": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "latency": {
+      "mean_ms": 0.3798,
+      "median_ms": 0.3433,
+      "p95_ms": 0.6298,
+      "fps_capacity": 2632.8469
+    }
+  },
+  "new_model": {
+    "path": "artifacts/models/silentspeak_v2.onnx",
+    "train": {
+      "samples": 5760,
+      "top1_accuracy": 0.9969,
+      "balanced_accuracy": 0.9969,
+      "macro_f1": 0.9969,
+      "zero_accuracy_classes": [],
+      "below_85_classes": [],
+      "top10_confused_pairs": [
+        {
+          "true": "you",
+          "predicted": "I",
+          "count": 9
+        },
+        {
+          "true": "she",
+          "predicted": "he",
+          "count": 3
+        },
+        {
+          "true": "Market",
+          "predicted": "Store or Shop",
+          "count": 2
+        },
+        {
+          "true": "Good Morning",
+          "predicted": "Good evening",
+          "count": 1
+        },
+        {
+          "true": "How are you",
+          "predicted": "Store or Shop",
+          "count": 1
+        },
+        {
+          "true": "he",
+          "predicted": "she",
+          "count": 1
+        },
+        {
+          "true": "you",
+          "predicted": "Restaurant",
+          "count": 1
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Bank": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "City": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Court": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good Morning": {
+          "support": 160,
+          "accuracy_recall": 0.9938,
+          "precision": 1.0,
+          "f1": 0.9969
+        },
+        "Good afternoon": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good evening": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 0.9938,
+          "f1": 0.9969
+        },
+        "Good night": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Ground": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hello": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hospital": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "House": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "How are you": {
+          "support": 160,
+          "accuracy_recall": 0.9938,
+          "precision": 1.0,
+          "f1": 0.9969
+        },
+        "I": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 0.9467,
+          "f1": 0.9726
+        },
+        "India": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Library": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Location": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Market": {
+          "support": 160,
+          "accuracy_recall": 0.9875,
+          "precision": 1.0,
+          "f1": 0.9937
+        },
+        "Office": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Park": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Pleased": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Restaurant": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 0.9938,
+          "f1": 0.9969
+        },
+        "School": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Store or Shop": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 0.9816,
+          "f1": 0.9907
+        },
+        "Street or Road": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Temple": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Thank you": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Train Station": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "University": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "he": {
+          "support": 160,
+          "accuracy_recall": 0.9938,
+          "precision": 0.9815,
+          "f1": 0.9876
+        },
+        "it": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "she": {
+          "support": 160,
+          "accuracy_recall": 0.9812,
+          "precision": 0.9937,
+          "f1": 0.9874
+        },
+        "they": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "we": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "you": {
+          "support": 160,
+          "accuracy_recall": 0.9375,
+          "precision": 1.0,
+          "f1": 0.9677
+        },
+        "you (plural)": {
+          "support": 160,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        }
+      }
+    },
+    "val_unmirrored": {
+      "samples": 138,
+      "top1_accuracy": 0.8406,
+      "balanced_accuracy": 0.8153,
+      "macro_f1": 0.7921,
+      "zero_accuracy_classes": [
+        "Alright",
+        "Good Morning",
+        "you (plural)"
+      ],
+      "below_85_classes": [
+        {
+          "class": "Alright",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Bank",
+          "accuracy": 0.75,
+          "f1": 0.6667
+        },
+        {
+          "class": "Good Morning",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Library",
+          "accuracy": 0.5,
+          "f1": 0.6667
+        },
+        {
+          "class": "Location",
+          "accuracy": 0.5,
+          "f1": 0.6667
+        },
+        {
+          "class": "Pleased",
+          "accuracy": 0.6667,
+          "f1": 0.5714
+        },
+        {
+          "class": "Restaurant",
+          "accuracy": 0.25,
+          "f1": 0.4
+        },
+        {
+          "class": "School",
+          "accuracy": 0.75,
+          "f1": 0.8571
+        },
+        {
+          "class": "Train Station",
+          "accuracy": 0.6,
+          "f1": 0.75
+        },
+        {
+          "class": "you",
+          "accuracy": 0.3333,
+          "f1": 0.4
+        },
+        {
+          "class": "you (plural)",
+          "accuracy": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Alright",
+          "predicted": "Thank you",
+          "count": 2
+        },
+        {
+          "true": "Good Morning",
+          "predicted": "Good night",
+          "count": 2
+        },
+        {
+          "true": "Library",
+          "predicted": "City",
+          "count": 2
+        },
+        {
+          "true": "Location",
+          "predicted": "Bank",
+          "count": 2
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "Pleased",
+          "count": 2
+        },
+        {
+          "true": "you",
+          "predicted": "I",
+          "count": 2
+        },
+        {
+          "true": "you (plural)",
+          "predicted": "I",
+          "count": 2
+        },
+        {
+          "true": "Alright",
+          "predicted": "we",
+          "count": 1
+        },
+        {
+          "true": "Bank",
+          "predicted": "Thank you",
+          "count": 1
+        },
+        {
+          "true": "Pleased",
+          "predicted": "I",
+          "count": 1
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Bank": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 0.6,
+          "f1": 0.6667
+        },
+        "City": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.5714,
+          "f1": 0.7273
+        },
+        "Court": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good Morning": {
+          "support": 2,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Good afternoon": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good evening": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good night": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.6667,
+          "f1": 0.8
+        },
+        "Ground": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hello": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hospital": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "House": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "How are you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "I": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.4,
+          "f1": 0.5714
+        },
+        "India": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Library": {
+          "support": 4,
+          "accuracy_recall": 0.5,
+          "precision": 1.0,
+          "f1": 0.6667
+        },
+        "Location": {
+          "support": 4,
+          "accuracy_recall": 0.5,
+          "precision": 1.0,
+          "f1": 0.6667
+        },
+        "Market": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Office": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Park": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Pleased": {
+          "support": 3,
+          "accuracy_recall": 0.6667,
+          "precision": 0.5,
+          "f1": 0.5714
+        },
+        "Restaurant": {
+          "support": 4,
+          "accuracy_recall": 0.25,
+          "precision": 1.0,
+          "f1": 0.4
+        },
+        "School": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 1.0,
+          "f1": 0.8571
+        },
+        "Store or Shop": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Street or Road": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Temple": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Thank you": {
+          "support": 6,
+          "accuracy_recall": 1.0,
+          "precision": 0.6667,
+          "f1": 0.8
+        },
+        "Train Station": {
+          "support": 5,
+          "accuracy_recall": 0.6,
+          "precision": 1.0,
+          "f1": 0.75
+        },
+        "University": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "he": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "it": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "she": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "they": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "we": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.6,
+          "f1": 0.75
+        },
+        "you": {
+          "support": 3,
+          "accuracy_recall": 0.3333,
+          "precision": 0.5,
+          "f1": 0.4
+        },
+        "you (plural)": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "val_mirrored": {
+      "samples": 138,
+      "top1_accuracy": 0.8333,
+      "balanced_accuracy": 0.8134,
+      "macro_f1": 0.7878,
+      "zero_accuracy_classes": [
+        "Alright",
+        "Good Morning",
+        "you (plural)"
+      ],
+      "below_85_classes": [
+        {
+          "class": "Alright",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Bank",
+          "accuracy": 0.75,
+          "f1": 0.75
+        },
+        {
+          "class": "Good Morning",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Good night",
+          "accuracy": 0.75,
+          "f1": 0.6667
+        },
+        {
+          "class": "Library",
+          "accuracy": 0.75,
+          "f1": 0.75
+        },
+        {
+          "class": "Location",
+          "accuracy": 0.75,
+          "f1": 0.8571
+        },
+        {
+          "class": "Office",
+          "accuracy": 0.75,
+          "f1": 0.8571
+        },
+        {
+          "class": "Pleased",
+          "accuracy": 0.6667,
+          "f1": 0.6667
+        },
+        {
+          "class": "Restaurant",
+          "accuracy": 0.25,
+          "f1": 0.4
+        },
+        {
+          "class": "School",
+          "accuracy": 0.75,
+          "f1": 0.8571
+        },
+        {
+          "class": "Train Station",
+          "accuracy": 0.2,
+          "f1": 0.3333
+        },
+        {
+          "class": "you",
+          "accuracy": 0.6667,
+          "f1": 0.5714
+        },
+        {
+          "class": "you (plural)",
+          "accuracy": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Alright",
+          "predicted": "Thank you",
+          "count": 2
+        },
+        {
+          "true": "Good Morning",
+          "predicted": "Good night",
+          "count": 2
+        },
+        {
+          "true": "you (plural)",
+          "predicted": "I",
+          "count": 2
+        },
+        {
+          "true": "Alright",
+          "predicted": "we",
+          "count": 1
+        },
+        {
+          "true": "Bank",
+          "predicted": "Thank you",
+          "count": 1
+        },
+        {
+          "true": "Good night",
+          "predicted": "Good evening",
+          "count": 1
+        },
+        {
+          "true": "Library",
+          "predicted": "City",
+          "count": 1
+        },
+        {
+          "true": "Location",
+          "predicted": "Bank",
+          "count": 1
+        },
+        {
+          "true": "Office",
+          "predicted": "Good Morning",
+          "count": 1
+        },
+        {
+          "true": "Pleased",
+          "predicted": "I",
+          "count": 1
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Bank": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 0.75,
+          "f1": 0.75
+        },
+        "City": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.6667,
+          "f1": 0.8
+        },
+        "Court": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good Morning": {
+          "support": 2,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Good afternoon": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good evening": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Good night": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 0.6,
+          "f1": 0.6667
+        },
+        "Ground": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hello": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hospital": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "House": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "How are you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "I": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.4444,
+          "f1": 0.6154
+        },
+        "India": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Library": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 0.75,
+          "f1": 0.75
+        },
+        "Location": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 1.0,
+          "f1": 0.8571
+        },
+        "Market": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Office": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 1.0,
+          "f1": 0.8571
+        },
+        "Park": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 0.8333,
+          "f1": 0.9091
+        },
+        "Pleased": {
+          "support": 3,
+          "accuracy_recall": 0.6667,
+          "precision": 0.6667,
+          "f1": 0.6667
+        },
+        "Restaurant": {
+          "support": 4,
+          "accuracy_recall": 0.25,
+          "precision": 1.0,
+          "f1": 0.4
+        },
+        "School": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 1.0,
+          "f1": 0.8571
+        },
+        "Store or Shop": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Street or Road": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Temple": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Thank you": {
+          "support": 6,
+          "accuracy_recall": 1.0,
+          "precision": 0.6667,
+          "f1": 0.8
+        },
+        "Train Station": {
+          "support": 5,
+          "accuracy_recall": 0.2,
+          "precision": 1.0,
+          "f1": 0.3333
+        },
+        "University": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "he": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "it": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "she": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "they": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "we": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.6,
+          "f1": 0.75
+        },
+        "you": {
+          "support": 3,
+          "accuracy_recall": 0.6667,
+          "precision": 0.5,
+          "f1": 0.5714
+        },
+        "you (plural)": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "test_unmirrored": {
+      "samples": 141,
+      "top1_accuracy": 0.8652,
+      "balanced_accuracy": 0.8759,
+      "macro_f1": 0.84,
+      "zero_accuracy_classes": [
+        "Alright"
+      ],
+      "below_85_classes": [
+        {
+          "class": "Alright",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "Good night",
+          "accuracy": 0.8333,
+          "f1": 0.9091
+        },
+        {
+          "class": "I",
+          "accuracy": 0.5,
+          "f1": 0.6667
+        },
+        {
+          "class": "Library",
+          "accuracy": 0.75,
+          "f1": 0.8571
+        },
+        {
+          "class": "Location",
+          "accuracy": 0.2,
+          "f1": 0.3333
+        },
+        {
+          "class": "Restaurant",
+          "accuracy": 0.25,
+          "f1": 0.3333
+        },
+        {
+          "class": "she",
+          "accuracy": 0.3333,
+          "f1": 0.5
+        },
+        {
+          "class": "they",
+          "accuracy": 0.6667,
+          "f1": 0.8
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Alright",
+          "predicted": "we",
+          "count": 4
+        },
+        {
+          "true": "Location",
+          "predicted": "Bank",
+          "count": 4
+        },
+        {
+          "true": "I",
+          "predicted": "you",
+          "count": 3
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "Pleased",
+          "count": 2
+        },
+        {
+          "true": "Good night",
+          "predicted": "Good Morning",
+          "count": 1
+        },
+        {
+          "true": "Library",
+          "predicted": "Train Station",
+          "count": 1
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "it",
+          "count": 1
+        },
+        {
+          "true": "she",
+          "predicted": "Restaurant",
+          "count": 1
+        },
+        {
+          "true": "she",
+          "predicted": "he",
+          "count": 1
+        },
+        {
+          "true": "they",
+          "predicted": "India",
+          "count": 1
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "Bank": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667
+        },
+        "City": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Court": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good Morning": {
+          "support": 1,
+          "accuracy_recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667
+        },
+        "Good afternoon": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good evening": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good night": {
+          "support": 6,
+          "accuracy_recall": 0.8333,
+          "precision": 1.0,
+          "f1": 0.9091
+        },
+        "Ground": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hello": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hospital": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "House": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "How are you": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "I": {
+          "support": 6,
+          "accuracy_recall": 0.5,
+          "precision": 1.0,
+          "f1": 0.6667
+        },
+        "India": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Library": {
+          "support": 4,
+          "accuracy_recall": 0.75,
+          "precision": 1.0,
+          "f1": 0.8571
+        },
+        "Location": {
+          "support": 5,
+          "accuracy_recall": 0.2,
+          "precision": 1.0,
+          "f1": 0.3333
+        },
+        "Market": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Office": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Park": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Pleased": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.6,
+          "f1": 0.75
+        },
+        "Restaurant": {
+          "support": 4,
+          "accuracy_recall": 0.25,
+          "precision": 0.5,
+          "f1": 0.3333
+        },
+        "School": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Store or Shop": {
+          "support": 6,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Street or Road": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Temple": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Thank you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Train Station": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "University": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "he": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "it": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.75,
+          "f1": 0.8571
+        },
+        "she": {
+          "support": 3,
+          "accuracy_recall": 0.3333,
+          "precision": 1.0,
+          "f1": 0.5
+        },
+        "they": {
+          "support": 3,
+          "accuracy_recall": 0.6667,
+          "precision": 1.0,
+          "f1": 0.8
+        },
+        "we": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.4286,
+          "f1": 0.6
+        },
+        "you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667
+        },
+        "you (plural)": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        }
+      }
+    },
+    "test_mirrored": {
+      "samples": 141,
+      "top1_accuracy": 0.9007,
+      "balanced_accuracy": 0.9083,
+      "macro_f1": 0.8778,
+      "zero_accuracy_classes": [
+        "Restaurant",
+        "she"
+      ],
+      "below_85_classes": [
+        {
+          "class": "I",
+          "accuracy": 0.5,
+          "f1": 0.6667
+        },
+        {
+          "class": "Location",
+          "accuracy": 0.2,
+          "f1": 0.3333
+        },
+        {
+          "class": "Restaurant",
+          "accuracy": 0.0,
+          "f1": 0.0
+        },
+        {
+          "class": "she",
+          "accuracy": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "top10_confused_pairs": [
+        {
+          "true": "Location",
+          "predicted": "Bank",
+          "count": 4
+        },
+        {
+          "true": "I",
+          "predicted": "you",
+          "count": 3
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "Pleased",
+          "count": 2
+        },
+        {
+          "true": "she",
+          "predicted": "he",
+          "count": 2
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "Market",
+          "count": 1
+        },
+        {
+          "true": "Restaurant",
+          "predicted": "you",
+          "count": 1
+        },
+        {
+          "true": "she",
+          "predicted": "you",
+          "count": 1
+        }
+      ],
+      "per_class": {
+        "Alright": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Bank": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667
+        },
+        "City": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Court": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good Morning": {
+          "support": 1,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good afternoon": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good evening": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Good night": {
+          "support": 6,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Ground": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hello": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Hospital": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "House": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "How are you": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "I": {
+          "support": 6,
+          "accuracy_recall": 0.5,
+          "precision": 1.0,
+          "f1": 0.6667
+        },
+        "India": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Library": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Location": {
+          "support": 5,
+          "accuracy_recall": 0.2,
+          "precision": 1.0,
+          "f1": 0.3333
+        },
+        "Market": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 0.8,
+          "f1": 0.8889
+        },
+        "Office": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Park": {
+          "support": 5,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Pleased": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.6,
+          "f1": 0.75
+        },
+        "Restaurant": {
+          "support": 4,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "School": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Store or Shop": {
+          "support": 6,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Street or Road": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Temple": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Thank you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "Train Station": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "University": {
+          "support": 4,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "he": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.6,
+          "f1": 0.75
+        },
+        "it": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "she": {
+          "support": 3,
+          "accuracy_recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0
+        },
+        "they": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "we": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        },
+        "you": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 0.375,
+          "f1": 0.5455
+        },
+        "you (plural)": {
+          "support": 3,
+          "accuracy_recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0
+        }
+      }
+    },
+    "latency": {
+      "mean_ms": 0.3478,
+      "median_ms": 0.2926,
+      "p95_ms": 0.6019,
+      "fps_capacity": 2874.885
+    }
+  }
+}

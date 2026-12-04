@@ -1,0 +1,49 @@
+Arch=compact_cnn_bigru | Classes=39 | Seed=42
+Test Accuracy: 82.99% | Macro F1: 79.03% | Weak (<85%): ['Bank (25.0%, n=4)', 'I (33.3%, n=3)', 'Office (0.0%, n=4)', 'Restaurant (75.0%, n=4)', 'School (75.0%, n=4)', 'Street or Road (75.0%, n=4)', 'Train Station (0.0%, n=5)', 'she (0.0%, n=4)', 'we (66.7%, n=3)', 'you (0.0%, n=3)']
+
+                precision    recall  f1-score   support
+
+       Alright      1.000     1.000     1.000         7
+          Bank      1.000     0.250     0.400         4
+          City      0.571     1.000     0.727         4
+         Court      1.000     1.000     1.000         4
+  Good Morning      0.500     1.000     0.667         1
+Good afternoon      1.000     1.000     1.000         4
+  Good evening      0.571     1.000     0.727         4
+    Good night      1.000     1.000     1.000         6
+        Ground      1.000     1.000     1.000         4
+         Hello      1.000     1.000     1.000         4
+      Hospital      1.000     1.000     1.000         4
+         House      1.000     1.000     1.000         4
+   How are you      1.000     1.000     1.000         4
+             I      0.250     0.333     0.286         3
+         India      1.000     1.000     1.000         5
+       Library      0.667     1.000     0.800         4
+      Location      0.571     1.000     0.727         4
+        Market      1.000     1.000     1.000         3
+        Office      0.000     0.000     0.000         4
+          Park      0.714     1.000     0.833         5
+       Pleased      1.000     1.000     1.000         3
+    Restaurant      0.750     0.750     0.750         4
+        School      1.000     0.750     0.857         4
+ Store or Shop      0.800     1.000     0.889         4
+Street or Road      1.000     0.750     0.857         4
+        Temple      1.000     1.000     1.000         4
+     Thank you      1.000     1.000     1.000         3
+ Train Station      0.000     0.000     0.000         5
+    University      1.000     1.000     1.000         4
+            he      0.600     1.000     0.750         3
+            it      1.000     1.000     1.000         3
+           she      0.000     0.000     0.000         4
+          they      1.000     1.000     1.000         4
+            we      1.000     0.667     0.800         3
+           you      0.000     0.000     0.000         3
+  you (plural)      0.600     1.000     0.750         3
+           Bye      1.000     1.000     1.000         3
+    Water_Test      1.000     1.000     1.000         2
+       handsUp      1.000     1.000     1.000         2
+
+      accuracy                          0.830       147
+     macro avg      0.784     0.833     0.790       147
+  weighted avg      0.790     0.830     0.793       147
+
