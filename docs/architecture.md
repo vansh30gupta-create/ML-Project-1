@@ -7,7 +7,7 @@
   - Anatomical shoulder normalization (midpoint + shoulder width)
   - Wrist-relative palm-scaled hand normalization
   - Geometric fingertip & hand-to-body distance descriptors + inter-frame velocities (454 engineered features/frame)
-  - 30-frame sliding window evaluated via ONNX Runtime (`silentspeak.onnx`) on CPU
+  - 30-frame sliding window evaluated via ONNX Runtime (`silentspeak_v2.onnx`, Compact CNN-BiGRU) on CPU
   - Confidence + margin gating, majority-vote temporal smoothing, and cooldown debounce
   - Domain phrase packs (`General`, `Hospital`, `Bank`) and multi-sign phrase composition (English & Hindi)
 - **Output Layer (`silentspeak/ui.py`, `silentspeak/tts.py`)**: PyQt6 desktop GUI with high-contrast live captions, adjustable offline `pyttsx3` voice speed/volume, metrics panel, and PIN-protected Admin Collector.

@@ -1,18 +1,23 @@
 """Configuration loader and typed settings for SilentSpeak."""
 
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 from typing import Any, Dict
 import yaml
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.yaml"
+from silentspeak.__version__ import __version__
+from silentspeak.paths import bundle_root, is_frozen, logs_dir, resource_path, user_data_dir
+
+PROJECT_ROOT = bundle_root()
+DEFAULT_CONFIG_PATH = resource_path("config.yaml")
+_INITIAL_DEFAULT_CONFIG_PATH = DEFAULT_CONFIG_PATH
 
 
 @dataclass
 class AppConfig:
     name: str = "SilentSpeak"
-    version: str = "1.1.0"
+    version: str = __version__
     default_domain: str = "General"
     default_language: str = "en"
     default_mode: str = "Hybrid"
@@ -45,7 +50,7 @@ class LandmarksConfig:
 
 @dataclass
 class InferenceConfig:
-    model_path: str = "artifacts/models/silentspeak.onnx"
+    model_path: str = "artifacts/models/silentspeak_v2.onnx"
     classes_path: str = "artifacts/models/classes.json"
     alphabet_model_path: str = "artifacts/models/silentspeak_alphabet.onnx"
     alphabet_classes_path: str = "artifacts/models/alphabet_classes.json"
@@ -98,11 +103,40 @@ class SilentSpeakConfig:
     tts: TTSConfig = field(default_factory=TTSConfig)
     alerts: AlertsConfig = field(default_factory=AlertsConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)
-    root_dir: Path = PROJECT_ROOT
+    root_dir: Path = field(default_factory=bundle_root)
 
     def resolve(self, rel_or_abs: str) -> Path:
         p = Path(rel_or_abs)
         return p if p.is_absolute() else (self.root_dir / p)
+
+    def resolve_read(self, rel_or_abs: str) -> Path:
+        """Resolve a read-only resource, preferring newer user overrides when valid."""
+        p = Path(rel_or_abs)
+        if p.is_absolute():
+            return p
+        bundled = self.root_dir / p
+        if not is_frozen():
+            return bundled
+        user_cand = user_data_dir() / p
+        if not user_cand.exists():
+            return bundled
+        if not bundled.exists():
+            return user_cand
+        # For ONNX models, never let an older user override mask a newer bundled model
+        if p.suffix.lower() == ".onnx":
+            if _read_trained_at(user_cand) > _read_trained_at(bundled):
+                return user_cand
+            return bundled
+        return user_cand
+
+    def resolve_writable(self, rel_or_abs: str) -> Path:
+        """Resolve a writable path (user_data_dir when frozen, root_dir from source)."""
+        p = Path(rel_or_abs)
+        if p.is_absolute():
+            return p
+        if is_frozen():
+            return user_data_dir() / p
+        return self.root_dir / p
 
     def model_bundle_paths(self) -> Dict[str, Path]:
         """Return unified model, checkpoint, class map, metadata, and backup paths."""
@@ -120,16 +154,37 @@ class SilentSpeakConfig:
         }
 
     def ensure_dirs(self) -> None:
-        for d in [
-            self.resolve(self.paths.raw_data_dir),
-            self.resolve(self.paths.processed_data_dir),
-            self.resolve(self.paths.artifacts_dir),
-            self.resolve(self.paths.artifacts_dir) / "models",
-            self.resolve(self.paths.artifacts_dir) / "metrics",
-            self.resolve(self.paths.artifacts_dir) / "plots",
-            self.resolve(self.paths.database_path).parent,
-        ]:
+        if is_frozen():
+            dirs = [
+                user_data_dir(),
+                logs_dir(),
+                self.resolve_writable(self.paths.raw_data_dir),
+                self.resolve_writable(self.paths.database_path).parent,
+                user_data_dir() / "data" / "sign_directory" / "media",
+            ]
+        else:
+            dirs = [
+                self.resolve(self.paths.raw_data_dir),
+                self.resolve(self.paths.processed_data_dir),
+                self.resolve(self.paths.artifacts_dir),
+                self.resolve(self.paths.artifacts_dir) / "models",
+                self.resolve(self.paths.artifacts_dir) / "metrics",
+                self.resolve(self.paths.artifacts_dir) / "plots",
+                self.resolve(self.paths.database_path).parent,
+            ]
+        for d in dirs:
             d.mkdir(parents=True, exist_ok=True)
+
+
+def _read_trained_at(onnx_path: Path) -> str:
+    meta_path = onnx_path.with_suffix(".meta.json")
+    if not meta_path.is_file():
+        return ""
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        return str(data.get("trained_at", "") or "")
+    except Exception:
+        return ""
 
 
 def _merge_dataclass(dc_cls: Any, data: Dict[str, Any]) -> Any:
@@ -139,7 +194,12 @@ def _merge_dataclass(dc_cls: Any, data: Dict[str, Any]) -> Any:
 
 def load_config(config_path: Path | str | None = None) -> SilentSpeakConfig:
     """Load configuration from config.yaml, falling back to safe defaults."""
-    path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+    if config_path is not None:
+        path = Path(config_path)
+    elif Path(DEFAULT_CONFIG_PATH) != _INITIAL_DEFAULT_CONFIG_PATH:
+        path = Path(DEFAULT_CONFIG_PATH)
+    else:
+        path = resource_path("config.yaml")
     raw: Dict[str, Any] = {}
     if path.exists():
         with open(path, "r", encoding="utf-8") as f:
@@ -153,5 +213,5 @@ def load_config(config_path: Path | str | None = None) -> SilentSpeakConfig:
         tts=_merge_dataclass(TTSConfig, raw.get("tts", {})),
         alerts=_merge_dataclass(AlertsConfig, raw.get("alerts", {})),
         paths=_merge_dataclass(PathsConfig, raw.get("paths", {})),
-        root_dir=path.resolve().parent if path.exists() else PROJECT_ROOT,
+        root_dir=path.resolve().parent if path.exists() else bundle_root(),
     )

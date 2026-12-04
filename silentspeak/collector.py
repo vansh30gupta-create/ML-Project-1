@@ -18,10 +18,13 @@ class GestureSampleCollector:
         raw_data_dir: Path | str,
         vocabulary_path: Path | str,
         db: Optional[SilentSpeakDB] = None,
+        custom_vocabulary_path: Optional[Path | str] = None,
     ) -> None:
         self.raw_data_dir = Path(raw_data_dir)
         self.raw_data_dir.mkdir(parents=True, exist_ok=True)
-        self.vocab = SentenceBuilder(vocabulary_path)
+        self.vocab = SentenceBuilder(
+            vocabulary_path, custom_vocabulary_path=custom_vocabulary_path
+        )
         self.db = db
 
     def save_sequence(

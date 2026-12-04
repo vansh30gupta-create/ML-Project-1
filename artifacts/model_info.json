@@ -1,0 +1,26 @@
+{
+  "model_version": "v2",
+  "model_file": "artifacts/models/silentspeak_v2.onnx",
+  "architecture": "Compact CNN-BiGRU",
+  "arch_id": "compact_cnn_bigru",
+  "classes_count": 36,
+  "trained_at": "2026-12-03T19:17:25Z",
+  "raw_trained_at": "20261203T191725Z",
+  "evaluation": {
+    "source_report": "reports/classification_report_v2.txt",
+    "test_samples": 141,
+    "split_type": "session-disjoint across 36 classes",
+    "unmirrored_test_accuracy": 0.8652,
+    "unmirrored_test_macro_f1": 0.84,
+    "mirrored_webcam_test_accuracy": 0.9007,
+    "mirrored_webcam_test_macro_f1": 0.8778,
+    "onnx_cpu_latency_ms": 0.35
+  },
+  "alphabet_model": {
+    "model_file": "artifacts/models/silentspeak_alphabet.onnx",
+    "architecture": "MobileNetV3-Small",
+    "classes_count": 26,
+    "val_top1_accuracy": 0.9997,
+    "val_samples": 2877
+  }
+}

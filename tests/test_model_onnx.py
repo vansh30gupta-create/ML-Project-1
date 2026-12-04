@@ -3,12 +3,15 @@
 from pathlib import Path
 import json
 import numpy as np
-import torch
+import pytest
 
 from silentspeak.model import ONNXGestureClassifier, build_model, export_to_onnx
 
 
+@pytest.mark.requires_torch
 def test_pytorch_and_onnx_parity(tmp_path: Path) -> None:
+    import torch
+
     classes = ["Hello", "Hospital", "Bank", "Thank you"]
     classes_path = tmp_path / "classes.json"
     classes_path.write_text(json.dumps(classes), encoding="utf-8")
@@ -33,7 +36,10 @@ def test_pytorch_and_onnx_parity(tmp_path: Path) -> None:
         assert vec.shape == (len(classes),)
 
 
+@pytest.mark.requires_torch
 def test_onnx_recovers_class_mismatch_from_pt(tmp_path: Path) -> None:
+    import torch
+
     classes_3 = ["Hello", "Hospital", "Bank"]
     stale_classes_4 = ["Bank", "Bye", "Hello", "Hospital"]
     classes_path = tmp_path / "classes.json"

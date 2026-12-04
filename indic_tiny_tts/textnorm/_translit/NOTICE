@@ -1,0 +1,83 @@
+textnorm/_translit: Latin -> native-script transliteration (translit-1.2)
+
+Vendored without code changes: the git copy is byte-identical to the source. In a published model
+package, comments and docstrings that name internal sources are removed (the code is identical:
+checked on the Python AST without docstrings). The lexicon files are byte-identical everywhere:
+  lexicon/as.tsv.gz  sha256 364f37eead6b6d51a8c778abcf7dc64ff216af7dab05dcbe75c965c86378075e
+  lexicon/bn.tsv.gz  sha256 02a62002750c4da87cc81fda9e57efb49eb9b7b33c76f6d751ec32f47e00f811
+  lexicon/gu.tsv.gz  sha256 7c1730beb1c1f31d4bd94f987383ea48adeff9bf0f56d075d024b706d86f95a7
+  lexicon/hi.tsv.gz  sha256 2956d724f6fbd184e02ccf40de46ab9749b4764082c4e3d8570da09714fca4f5
+  lexicon/kn.tsv.gz  sha256 41f7ce1b102bcd168b192170efac262f2ac38e9d94bc845c5bfd441f77059f8b
+  lexicon/ml.tsv.gz  sha256 86f1e2c670a3e9da2aa12189bf782cda7f9e7c5061e5585b3dd32c7937b182e9
+  lexicon/mr.tsv.gz  sha256 274ce93b15b944f3449e7d1a2db7b70476fd2b1943b9c43c664ff5e4e754ca81
+  lexicon/or.tsv.gz  sha256 4abe03ed360ca7186a4f34fd851b01a32b7490679ac598bf7154afca6ee2d9fc
+  lexicon/pa.tsv.gz  sha256 d0f44c43fc76d3d3499ae4393085ca99148ca8c818d3ae27865149fdc2294bfe
+  lexicon/ta.tsv.gz  sha256 c2ca3d4f461ec9c460f76ccf744513227a53302bbd52a95ac65e61efa5259e6f
+  lexicon/te.tsv.gz  sha256 d43ce588b3f124e538c23f40ec8e59102c4f895e3ff8e89d484d8e1312f1b003
+
+1. Code (__init__.py, core.py, letters.py, rules.py): MIT License.
+
+Copyright (c) 2026 Sulabh Katiyar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+2. Lexicons (lexicon/*.tsv.gz) are generated data. Their entries come from:
+
+ a. AI4Bharat IndicXlit en->indic v1.0 transliteration model outputs
+    (https://github.com/AI4Bharat/IndicXlit; code and models under the MIT License,
+    Copyright (c) 2022 AI4Bharat; permission notice as in section 1).
+
+ b. Phonetic renderings of pronunciations from the CMU Pronouncing Dictionary
+    (https://github.com/cmusphinx/cmudict), under this licence:
+
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+ c. Letter names, expansions and hand-written overrides (same licence as section 1).

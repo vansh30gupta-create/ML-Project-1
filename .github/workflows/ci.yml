@@ -24,4 +24,9 @@ jobs:
       - name: Verify Privacy Compliance
         run: python scripts/verify_privacy.py
       - name: Run pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+          OFFLINETTS_TEST_MODE: "1"
         run: pytest
+      - name: Run offline model selftest
+        run: python main.py --selftest

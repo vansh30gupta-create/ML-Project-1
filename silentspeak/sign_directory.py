@@ -158,23 +158,12 @@ def _fallback_entries_from_vocab(vocab_path: Optional[Path]) -> list[SignDirecto
     return entries
 
 
-def load_sign_manifest(
-    manifest_path: Path,
-    vocab_path: Optional[Path] = None,
-) -> Tuple[list[str], list[SignDirectoryEntry]]:
-    """Load local Sign Directory manifest safely. Missing media resolves cleanly to None."""
-    if not manifest_path.is_file():
-        return list(DEFAULT_CATEGORIES), _fallback_entries_from_vocab(vocab_path)
-
-    try:
-        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except Exception:
-        return list(DEFAULT_CATEGORIES), _fallback_entries_from_vocab(vocab_path)
-
-    categories = [str(c) for c in raw.get("categories", [])] or list(DEFAULT_CATEGORIES)
-    base_dir = manifest_path.parent
+def _parse_manifest_entries(
+    raw: dict,
+    base_dir: Path,
+    fallback_dir: Optional[Path] = None,
+) -> list[SignDirectoryEntry]:
     entries: list[SignDirectoryEntry] = []
-
     for item in raw.get("entries", []):
         if not isinstance(item, dict):
             continue
@@ -185,19 +174,23 @@ def load_sign_manifest(
         situations = [str(s) for s in item.get("situations", ["General"]) if str(s).strip()]
         if not situations:
             situations = ["General"]
+
+        def _resolve_rel(rel: str) -> Optional[Path]:
+            if not rel:
+                return None
+            for root in (base_dir, fallback_dir):
+                if root is None:
+                    continue
+                cand = (root / rel).resolve()
+                if cand.is_file():
+                    return cand
+            return None
+
         media_rel = str(item.get("media", "") or "").strip()
-        resolved: Optional[Path] = None
-        if media_rel:
-            candidate = (base_dir / media_rel).resolve()
-            if candidate.is_file():
-                resolved = candidate
+        resolved = _resolve_rel(media_rel)
 
         thumb_rel = str(item.get("thumbnail", "") or "").strip()
-        thumb_resolved: Optional[Path] = None
-        if thumb_rel:
-            t_cand = (base_dir / thumb_rel).resolve()
-            if t_cand.is_file():
-                thumb_resolved = t_cand
+        thumb_resolved = _resolve_rel(thumb_rel)
         if thumb_resolved is None and resolved is not None and resolved.suffix.lower() in IMAGE_EXTS:
             thumb_resolved = resolved
 
@@ -229,6 +222,46 @@ def load_sign_manifest(
                 source_sample=str(item.get("source_sample", "") or "").strip(),
             )
         )
+    return entries
+
+
+def load_sign_manifest(
+    manifest_path: Path,
+    vocab_path: Optional[Path] = None,
+    custom_manifest_path: Optional[Path] = None,
+) -> Tuple[list[str], list[SignDirectoryEntry]]:
+    """Load local Sign Directory manifest safely and merge optional user overlay entries."""
+    if not manifest_path.is_file():
+        categories = list(DEFAULT_CATEGORIES)
+        entries = _fallback_entries_from_vocab(vocab_path)
+    else:
+        try:
+            raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+            categories = [str(c) for c in raw.get("categories", [])] or list(DEFAULT_CATEGORIES)
+            entries = _parse_manifest_entries(raw, manifest_path.parent)
+        except Exception:
+            categories = list(DEFAULT_CATEGORIES)
+            entries = _fallback_entries_from_vocab(vocab_path)
+
+    if custom_manifest_path is not None and custom_manifest_path.is_file():
+        try:
+            custom_raw = json.loads(custom_manifest_path.read_text(encoding="utf-8"))
+            custom_entries = _parse_manifest_entries(
+                custom_raw, custom_manifest_path.parent, fallback_dir=manifest_path.parent
+            )
+            index_by_key = {
+                (e.model_type or "dynamic", e.word.strip().lower()): idx
+                for idx, e in enumerate(entries)
+            }
+            for ce in custom_entries:
+                key = (ce.model_type or "dynamic", ce.word.strip().lower())
+                if key in index_by_key:
+                    entries[index_by_key[key]] = ce
+                else:
+                    index_by_key[key] = len(entries)
+                    entries.append(ce)
+        except Exception:
+            pass
     return categories, entries
 
 
@@ -236,19 +269,27 @@ def attach_reference_clip(
     word: str,
     source_media_path: Path,
     manifest_path: Path,
+    custom_manifest_path: Optional[Path] = None,
 ) -> bool:
     """Admin hook: attach a recorded clip (.npy, .mp4, .gif, .png) as a sign's reference.
 
-    Copies the local file into data/sign_directory/media/ and updates manifest.json.
+    In source mode writes alongside manifest_path; when custom_manifest_path is given,
+    writes only to the user overlay directory so bundled files remain untouched.
     """
-    if not source_media_path.is_file() or not manifest_path.is_file():
+    target_manifest = custom_manifest_path or manifest_path
+    if not source_media_path.is_file():
         return False
-    try:
-        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except Exception:
+    if custom_manifest_path is None and not manifest_path.is_file():
         return False
+    if target_manifest.is_file():
+        try:
+            raw = json.loads(target_manifest.read_text(encoding="utf-8"))
+        except Exception:
+            return False
+    else:
+        raw = {"entries": []}
 
-    media_dir = manifest_path.parent / "media"
+    media_dir = target_manifest.parent / "media"
     media_dir.mkdir(parents=True, exist_ok=True)
     safe_stem = "".join(ch if ch.isalnum() else "_" for ch in word.lower()).strip("_") or "sign"
     dest_name = f"{safe_stem}{source_media_path.suffix.lower()}"
@@ -274,7 +315,8 @@ def attach_reference_clip(
                 "related": [],
             }
         )
-    manifest_path.write_text(json.dumps(raw, indent=2, ensure_ascii=False), encoding="utf-8")
+    target_manifest.parent.mkdir(parents=True, exist_ok=True)
+    target_manifest.write_text(json.dumps(raw, indent=2, ensure_ascii=False), encoding="utf-8")
     return True
 
 
@@ -1018,14 +1060,18 @@ class SignDirectoryPage(QWidget):
         vocab_path: Optional[Path] = None,
         speak_callback: Optional[Callable[[str], None]] = None,
         parent: Optional[QWidget] = None,
+        custom_manifest_path: Optional[Path] = None,
     ) -> None:
         super().__init__(parent)
         self.manifest_path = manifest_path
+        self.custom_manifest_path = custom_manifest_path
         self.vocab_path = vocab_path
         self.speak_callback = speak_callback
         self._practice_hook: Optional[Callable[[str], None]] = None
 
-        self._categories, self._entries = load_sign_manifest(manifest_path, vocab_path)
+        self._categories, self._entries = load_sign_manifest(
+            manifest_path, vocab_path, custom_manifest_path=custom_manifest_path
+        )
         self._thumb_cache: dict[Path, QPixmap] = build_thumbnail_cache(self._entries)
         self._entry_lookup = self._build_lookup(self._entries)
         self._active_category = "All"
@@ -1078,7 +1124,12 @@ class SignDirectoryPage(QWidget):
 
     def attach_reference_media(self, word: str, source_media_path: Path) -> bool:
         """Admin hook: attach a recorded clip as a sign reference and reload cards live."""
-        ok = attach_reference_clip(word, source_media_path, self.manifest_path)
+        ok = attach_reference_clip(
+            word,
+            source_media_path,
+            self.manifest_path,
+            custom_manifest_path=self.custom_manifest_path,
+        )
         if ok:
             self.reload_manifest()
         return ok
@@ -1086,7 +1137,11 @@ class SignDirectoryPage(QWidget):
     def reload_manifest(self) -> None:
         """Reload manifest.json safely, refresh thumbnail cache, and rebuild cards."""
         self._stop_all_previews()
-        self._categories, self._entries = load_sign_manifest(self.manifest_path, self.vocab_path)
+        self._categories, self._entries = load_sign_manifest(
+            self.manifest_path,
+            self.vocab_path,
+            custom_manifest_path=self.custom_manifest_path,
+        )
         self._thumb_cache = build_thumbnail_cache(self._entries)
         self._entry_lookup = self._build_lookup(self._entries)
         self._apply_filters()

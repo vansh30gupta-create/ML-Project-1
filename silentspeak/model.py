@@ -9,219 +9,235 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+
+from silentspeak.paths import resource_path
+
+try:
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    _TORCH_AVAILABLE = True
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+    _TORCH_AVAILABLE = False
 
 logger = logging.getLogger("silentspeak.model")
 
 
-class AttentionPool1D(nn.Module):
-    """Learnable temporal attention pooling over sequence steps."""
-
-    def __init__(self, hidden_dim: int) -> None:
-        super().__init__()
-        self.attn = nn.Sequential(
-            nn.Linear(hidden_dim, hidden_dim // 2),
-            nn.Tanh(),
-            nn.Linear(hidden_dim // 2, 1),
+def _require_torch() -> None:
+    if not _TORCH_AVAILABLE:
+        raise ImportError(
+            "PyTorch is required for training and model export; ONNX inference runs without torch."
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        weights = F.softmax(self.attn(x), dim=1)
-        return torch.sum(x * weights, dim=1)
 
+if _TORCH_AVAILABLE:
 
-class CNNBiGRUClassifier(nn.Module):
-    """Hybrid 1D-CNN + BiGRU + Attention+Mean Pooling for gesture sequences."""
+    class AttentionPool1D(nn.Module):
+        """Learnable temporal attention pooling over sequence steps."""
 
-    def __init__(
-        self,
-        input_dim: int = 454,
-        num_classes: int = 36,
-        dropout: float = 0.35,
-    ) -> None:
-        super().__init__()
-        self.proj = nn.Sequential(
-            nn.Linear(input_dim, 160),
-            nn.LayerNorm(160),
-            nn.GELU(),
-            nn.Dropout(0.20),
-        )
-        self.conv1 = nn.Sequential(
-            nn.Conv1d(160, 160, kernel_size=3, padding=1),
-            nn.BatchNorm1d(160),
-            nn.GELU(),
-            nn.Dropout(0.15),
-        )
-        self.conv2 = nn.Sequential(
-            nn.Conv1d(160, 160, kernel_size=5, padding=2),
-            nn.BatchNorm1d(160),
-            nn.GELU(),
-        )
-        self.gru = nn.GRU(
-            input_size=160,
-            hidden_size=96,
-            num_layers=1,
-            batch_first=True,
-            bidirectional=True,
-        )
-        self.attn_pool = AttentionPool1D(192)
-        self.head = nn.Sequential(
-            nn.LayerNorm(384),
-            nn.Dropout(dropout),
-            nn.Linear(384, 128),
-            nn.GELU(),
-            nn.Dropout(dropout * 0.7),
-            nn.Linear(128, num_classes),
-        )
+        def __init__(self, hidden_dim: int) -> None:
+            super().__init__()
+            self.attn = nn.Sequential(
+                nn.Linear(hidden_dim, hidden_dim // 2),
+                nn.Tanh(),
+                nn.Linear(hidden_dim // 2, 1),
+            )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        h = self.proj(x)
-        c_in = h.transpose(1, 2)
-        c1 = self.conv1(c_in) + c_in
-        c2 = self.conv2(c1) + c1
-        seq_feat, _ = self.gru(c2.transpose(1, 2))
-        pooled = torch.cat([self.attn_pool(seq_feat), seq_feat.mean(dim=1)], dim=-1)
-        return self.head(pooled)
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            weights = F.softmax(self.attn(x), dim=1)
+            return torch.sum(x * weights, dim=1)
 
+    class CNNBiGRUClassifier(nn.Module):
+        """Hybrid 1D-CNN + BiGRU + Attention+Mean Pooling for gesture sequences."""
 
-class BiLSTMClassifier(nn.Module):
-    """Bidirectional LSTM + Attention baseline aligned with Synopsis Section 10.1."""
+        def __init__(
+            self,
+            input_dim: int = 454,
+            num_classes: int = 36,
+            dropout: float = 0.35,
+        ) -> None:
+            super().__init__()
+            self.proj = nn.Sequential(
+                nn.Linear(input_dim, 160),
+                nn.LayerNorm(160),
+                nn.GELU(),
+                nn.Dropout(0.20),
+            )
+            self.conv1 = nn.Sequential(
+                nn.Conv1d(160, 160, kernel_size=3, padding=1),
+                nn.BatchNorm1d(160),
+                nn.GELU(),
+                nn.Dropout(0.15),
+            )
+            self.conv2 = nn.Sequential(
+                nn.Conv1d(160, 160, kernel_size=5, padding=2),
+                nn.BatchNorm1d(160),
+                nn.GELU(),
+            )
+            self.gru = nn.GRU(
+                input_size=160,
+                hidden_size=96,
+                num_layers=1,
+                batch_first=True,
+                bidirectional=True,
+            )
+            self.attn_pool = AttentionPool1D(192)
+            self.head = nn.Sequential(
+                nn.LayerNorm(384),
+                nn.Dropout(dropout),
+                nn.Linear(384, 128),
+                nn.GELU(),
+                nn.Dropout(dropout * 0.7),
+                nn.Linear(128, num_classes),
+            )
 
-    def __init__(
-        self,
-        input_dim: int = 454,
-        num_classes: int = 36,
-        dropout: float = 0.35,
-    ) -> None:
-        super().__init__()
-        self.proj = nn.Sequential(
-            nn.Linear(input_dim, 128),
-            nn.LayerNorm(128),
-            nn.GELU(),
-            nn.Dropout(0.20),
-        )
-        self.lstm = nn.LSTM(
-            input_size=128,
-            hidden_size=96,
-            num_layers=2,
-            batch_first=True,
-            bidirectional=True,
-            dropout=0.25,
-        )
-        self.attn_pool = AttentionPool1D(192)
-        self.head = nn.Sequential(
-            nn.LayerNorm(384),
-            nn.Dropout(dropout),
-            nn.Linear(384, 128),
-            nn.GELU(),
-            nn.Dropout(dropout * 0.7),
-            nn.Linear(128, num_classes),
-        )
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            h = self.proj(x)
+            c_in = h.transpose(1, 2)
+            c1 = self.conv1(c_in) + c_in
+            c2 = self.conv2(c1) + c1
+            seq_feat, _ = self.gru(c2.transpose(1, 2))
+            pooled = torch.cat([self.attn_pool(seq_feat), seq_feat.mean(dim=1)], dim=-1)
+            return self.head(pooled)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        h = self.proj(x)
-        seq_feat, _ = self.lstm(h)
-        pooled = torch.cat([self.attn_pool(seq_feat), seq_feat.mean(dim=1)], dim=-1)
-        return self.head(pooled)
+    class BiLSTMClassifier(nn.Module):
+        """Bidirectional LSTM + Attention baseline aligned with Synopsis Section 10.1."""
 
+        def __init__(
+            self,
+            input_dim: int = 454,
+            num_classes: int = 36,
+            dropout: float = 0.35,
+        ) -> None:
+            super().__init__()
+            self.proj = nn.Sequential(
+                nn.Linear(input_dim, 128),
+                nn.LayerNorm(128),
+                nn.GELU(),
+                nn.Dropout(0.20),
+            )
+            self.lstm = nn.LSTM(
+                input_size=128,
+                hidden_size=96,
+                num_layers=2,
+                batch_first=True,
+                bidirectional=True,
+                dropout=0.25,
+            )
+            self.attn_pool = AttentionPool1D(192)
+            self.head = nn.Sequential(
+                nn.LayerNorm(384),
+                nn.Dropout(dropout),
+                nn.Linear(384, 128),
+                nn.GELU(),
+                nn.Dropout(dropout * 0.7),
+                nn.Linear(128, num_classes),
+            )
 
-class ResidualTCNClassifier(nn.Module):
-    """Dilated 1D-CNN temporal classifier for ultra-low-latency CPU inference."""
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            h = self.proj(x)
+            seq_feat, _ = self.lstm(h)
+            pooled = torch.cat([self.attn_pool(seq_feat), seq_feat.mean(dim=1)], dim=-1)
+            return self.head(pooled)
 
-    def __init__(
-        self,
-        input_dim: int = 454,
-        num_classes: int = 36,
-        dropout: float = 0.35,
-    ) -> None:
-        super().__init__()
-        self.proj = nn.Sequential(
-            nn.Linear(input_dim, 160),
-            nn.LayerNorm(160),
-            nn.GELU(),
-        )
-        self.blocks = nn.ModuleList(
-            [
-                nn.Sequential(
-                    nn.Conv1d(160, 160, kernel_size=3, padding=d, dilation=d),
-                    nn.BatchNorm1d(160),
-                    nn.GELU(),
-                    nn.Dropout(0.20),
-                    nn.Conv1d(160, 160, kernel_size=3, padding=d, dilation=d),
-                    nn.BatchNorm1d(160),
-                )
-                for d in (1, 2, 4)
-            ]
-        )
-        self.head = nn.Sequential(
-            nn.LayerNorm(320),
-            nn.Dropout(dropout),
-            nn.Linear(320, 128),
-            nn.GELU(),
-            nn.Dropout(dropout * 0.7),
-            nn.Linear(128, num_classes),
-        )
+    class ResidualTCNClassifier(nn.Module):
+        """Dilated 1D-CNN temporal classifier for ultra-low-latency CPU inference."""
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        h = self.proj(x).transpose(1, 2)
-        for blk in self.blocks:
-            h = F.gelu(h + blk(h))
-        avg_pool = h.mean(dim=-1)
-        max_pool = h.amax(dim=-1)
-        return self.head(torch.cat([avg_pool, max_pool], dim=-1))
+        def __init__(
+            self,
+            input_dim: int = 454,
+            num_classes: int = 36,
+            dropout: float = 0.35,
+        ) -> None:
+            super().__init__()
+            self.proj = nn.Sequential(
+                nn.Linear(input_dim, 160),
+                nn.LayerNorm(160),
+                nn.GELU(),
+            )
+            self.blocks = nn.ModuleList(
+                [
+                    nn.Sequential(
+                        nn.Conv1d(160, 160, kernel_size=3, padding=d, dilation=d),
+                        nn.BatchNorm1d(160),
+                        nn.GELU(),
+                        nn.Dropout(0.20),
+                        nn.Conv1d(160, 160, kernel_size=3, padding=d, dilation=d),
+                        nn.BatchNorm1d(160),
+                    )
+                    for d in (1, 2, 4)
+                ]
+            )
+            self.head = nn.Sequential(
+                nn.LayerNorm(320),
+                nn.Dropout(dropout),
+                nn.Linear(320, 128),
+                nn.GELU(),
+                nn.Dropout(dropout * 0.7),
+                nn.Linear(128, num_classes),
+            )
 
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            h = self.proj(x).transpose(1, 2)
+            for blk in self.blocks:
+                h = F.gelu(h + blk(h))
+            avg_pool = h.mean(dim=-1)
+            max_pool = h.amax(dim=-1)
+            return self.head(torch.cat([avg_pool, max_pool], dim=-1))
 
-class CompactBiGRUClassifier(nn.Module):
-    """Regularized 1D-CNN (GroupNorm) + BiGRU + Attention+Mean Pooling classifier."""
+    class CompactBiGRUClassifier(nn.Module):
+        """Regularized 1D-CNN (GroupNorm) + BiGRU + Attention+Mean Pooling classifier."""
 
-    def __init__(
-        self,
-        input_dim: int = 454,
-        num_classes: int = 36,
-        dropout: float = 0.42,
-    ) -> None:
-        super().__init__()
-        self.proj = nn.Sequential(
-            nn.Linear(input_dim, 112),
-            nn.LayerNorm(112),
-            nn.GELU(),
-            nn.Dropout(0.28),
-        )
-        self.conv = nn.Sequential(
-            nn.Conv1d(112, 112, kernel_size=3, padding=1),
-            nn.GroupNorm(8, 112),
-            nn.GELU(),
-            nn.Dropout(0.25),
-            nn.Conv1d(112, 112, kernel_size=5, padding=2),
-            nn.GroupNorm(8, 112),
-            nn.GELU(),
-        )
-        self.gru = nn.GRU(
-            input_size=112,
-            hidden_size=72,
-            num_layers=1,
-            batch_first=True,
-            bidirectional=True,
-        )
-        self.attn_pool = AttentionPool1D(144)
-        self.head = nn.Sequential(
-            nn.LayerNorm(288),
-            nn.Dropout(dropout),
-            nn.Linear(288, 96),
-            nn.GELU(),
-            nn.Dropout(dropout * 0.75),
-            nn.Linear(96, num_classes),
-        )
+        def __init__(
+            self,
+            input_dim: int = 454,
+            num_classes: int = 36,
+            dropout: float = 0.42,
+        ) -> None:
+            super().__init__()
+            self.proj = nn.Sequential(
+                nn.Linear(input_dim, 112),
+                nn.LayerNorm(112),
+                nn.GELU(),
+                nn.Dropout(0.28),
+            )
+            self.conv = nn.Sequential(
+                nn.Conv1d(112, 112, kernel_size=3, padding=1),
+                nn.GroupNorm(8, 112),
+                nn.GELU(),
+                nn.Dropout(0.25),
+                nn.Conv1d(112, 112, kernel_size=5, padding=2),
+                nn.GroupNorm(8, 112),
+                nn.GELU(),
+            )
+            self.gru = nn.GRU(
+                input_size=112,
+                hidden_size=72,
+                num_layers=1,
+                batch_first=True,
+                bidirectional=True,
+            )
+            self.attn_pool = AttentionPool1D(144)
+            self.head = nn.Sequential(
+                nn.LayerNorm(288),
+                nn.Dropout(dropout),
+                nn.Linear(288, 96),
+                nn.GELU(),
+                nn.Dropout(dropout * 0.75),
+                nn.Linear(96, num_classes),
+            )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        h = self.proj(x)
-        c_in = h.transpose(1, 2)
-        c_out = self.conv(c_in) + c_in
-        seq_feat, _ = self.gru(c_out.transpose(1, 2))
-        pooled = torch.cat([self.attn_pool(seq_feat), seq_feat.mean(dim=1)], dim=-1)
-        return self.head(pooled)
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            h = self.proj(x)
+            c_in = h.transpose(1, 2)
+            c_out = self.conv(c_in) + c_in
+            seq_feat, _ = self.gru(c_out.transpose(1, 2))
+            pooled = torch.cat([self.attn_pool(seq_feat), seq_feat.mean(dim=1)], dim=-1)
+            return self.head(pooled)
 
 
 def build_model(
@@ -229,8 +245,9 @@ def build_model(
     input_dim: int = 454,
     num_classes: int = 36,
     dropout: float = 0.35,
-) -> nn.Module:
+) -> "nn.Module":
     """Factory for supported sequence gesture classifiers."""
+    _require_torch()
     key = arch.lower().strip()
     if key == "compact_cnn_bigru":
         return CompactBiGRUClassifier(
@@ -249,12 +266,13 @@ def build_model(
 
 
 def export_to_onnx(
-    model: nn.Module,
+    model: "nn.Module",
     onnx_path: Path | str,
     seq_len: int = 30,
     input_dim: int = 454,
 ) -> Path:
     """Export trained PyTorch model atomically to ONNX with dynamic batch axis."""
+    _require_torch()
     import os
 
     out_path = Path(onnx_path)
@@ -280,7 +298,7 @@ def export_to_onnx(
 
 
 def save_model_bundle(
-    model: nn.Module,
+    model: "nn.Module",
     classes: List[str],
     onnx_path: Path | str,
     classes_path: Path | str,
@@ -290,6 +308,7 @@ def save_model_bundle(
     extra_meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Path]:
     """Atomically back up previous artifacts, verify new ONNX+classes bundle, and swap in."""
+    _require_torch()
     onnx_dst = Path(onnx_path)
     classes_dst = Path(classes_path)
     pt_dst = onnx_dst.with_suffix(".pt")
@@ -480,7 +499,7 @@ class ONNXGestureClassifier:
                         recovered = True
                 except Exception:
                     recovered = False
-            if not recovered and pt_fallback.exists():
+            if not recovered and pt_fallback.exists() and torch is not None:
                 try:
                     ckpt = torch.load(pt_fallback, weights_only=True)
                     ckpt_classes = ckpt.get("classes", [])
@@ -589,9 +608,12 @@ def predict(
     classes_path: Optional[Path | str] = None,
 ) -> Tuple[str, float]:
     """Module-level convenience function matching Section 10.2 snapshot."""
-    root = Path(__file__).resolve().parent.parent
-    m_path = Path(onnx_path) if onnx_path else root / "artifacts" / "models" / "silentspeak.onnx"
-    c_path = Path(classes_path) if classes_path else root / "artifacts" / "models" / "classes.json"
+    m_path = Path(onnx_path) if onnx_path else resource_path("artifacts/models/silentspeak_v2.onnx")
+    c_path = (
+        Path(classes_path)
+        if classes_path
+        else resource_path("artifacts/models/classes.json")
+    )
     clf = ONNXGestureClassifier(m_path, c_path)
     label, conf, _ = clf.predict(window)
     return label, conf

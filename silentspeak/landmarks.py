@@ -253,11 +253,12 @@ def extract(
     model_path: Optional[Path | str] = None,
 ) -> np.ndarray:
     """Single-frame convenience helper matching Section 10.2 interface."""
-    root = Path(__file__).resolve().parent.parent
+    from silentspeak.paths import resource_path
+
     m_path = (
         Path(model_path)
         if model_path
-        else root / "artifacts" / "mediapipe_models" / "holistic_landmarker.task"
+        else resource_path("artifacts/mediapipe_models/holistic_landmarker.task")
     )
     extractor = HolisticExtractor(m_path, use_video_mode=False)
     try:
