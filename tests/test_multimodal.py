@@ -118,3 +118,46 @@ def test_offline_tts_multiple_utterances() -> None:
         assert tts._spoken_count == 3
     finally:
         tts.shutdown()
+
+
+def test_hindi_tts_phonetic_fallback_and_utterances() -> None:
+    import time
+    from silentspeak.tts import (
+        OfflineTTS,
+        build_hindi_ssml,
+        contains_devanagari,
+        devanagari_to_phonetic,
+    )
+
+    hindi = "नमस्ते, मुझे अस्पताल का रास्ता बताएं।"
+    assert contains_devanagari(hindi)
+    assert not contains_devanagari("Hello world")
+
+    phonetic = devanagari_to_phonetic(hindi)
+    assert phonetic
+    assert not contains_devanagari(phonetic)
+    assert "namaste" in phonetic.lower()
+    assert "aspataal" in phonetic.lower()
+
+    ssml = build_hindi_ssml(hindi)
+    assert ssml.startswith("<speak ")
+    assert 'alphabet="ipa"' in ssml
+    assert "nəˈməsteː" in ssml
+    assert not contains_devanagari(ssml)
+
+    # Fallback transliterates for English SAPI voices, native preserves raw Devanagari
+    assert not contains_devanagari(OfflineTTS._prepare_spoken_text(hindi, "hi", False))
+    assert OfflineTTS._prepare_spoken_text(hindi, "hi", True) == hindi
+    assert OfflineTTS._prepare_spoken_text("Hello world", "en", False) == "Hello world"
+
+    tts = OfflineTTS(enabled=True, rate=220, volume=0.0)
+    try:
+        tts.set_language("hi")
+        tts.speak("नमस्ते, आपसे मिलकर अच्छा लगा।", force=True)
+        tts.speak("कृपया मुझे अस्पताल का रास्ता बताएं।", force=True)
+        deadline = time.perf_counter() + 8.0
+        while tts._spoken_count < 2 and time.perf_counter() < deadline:
+            time.sleep(0.1)
+        assert tts._spoken_count == 2
+    finally:
+        tts.shutdown()

@@ -1530,10 +1530,10 @@
       }
     },
     "latency": {
-      "mean_ms": 0.3798,
-      "median_ms": 0.3433,
-      "p95_ms": 0.6298,
-      "fps_capacity": 2632.8469
+      "mean_ms": 0.3779,
+      "median_ms": 0.3549,
+      "p95_ms": 0.5087,
+      "fps_capacity": 2645.8806
     }
   },
   "new_model": {
@@ -3096,10 +3096,10 @@
       }
     },
     "latency": {
-      "mean_ms": 0.3478,
-      "median_ms": 0.2926,
-      "p95_ms": 0.6019,
-      "fps_capacity": 2874.885
+      "mean_ms": 0.2964,
+      "median_ms": 0.2717,
+      "p95_ms": 0.451,
+      "fps_capacity": 3374.2859
     }
   }
 }

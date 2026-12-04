@@ -164,8 +164,8 @@
         "Good evening"
       ],
       "sample_count": 21,
-      "source_sample": "data/raw/Good Morning/SESSION_0000__MVI_0042.npy",
-      "source_video": "51. Good Morning/MVI_0042.MOV",
+      "source_sample": "data/raw/Good Morning/SESSION_0000__MVI_0044.npy",
+      "source_video": "51. Good Morning/MVI_0044.MOV",
       "hand_frames_in_preview": {
         "left": 30,
         "right": 27
@@ -280,11 +280,11 @@
         "Location"
       ],
       "sample_count": 21,
-      "source_sample": "data/raw/Ground/SESSION_0069__MVI_3498.npy",
-      "source_video": "34. Ground/MVI_3498.MOV",
+      "source_sample": "data/raw/Ground/SESSION_0066__MVI_3331.npy",
+      "source_video": "34. Ground/MVI_3331.MOV",
       "hand_frames_in_preview": {
-        "left": 24,
-        "right": 24
+        "left": 23,
+        "right": 25
       }
     },
     {
@@ -311,9 +311,9 @@
         "Pleased",
         "Thank you"
       ],
-      "sample_count": 40,
-      "source_sample": "data/raw/Hello/SESSION_0000__MVI_0029.npy",
-      "source_video": "48. Hello/MVI_0029.MOV",
+      "sample_count": 60,
+      "source_sample": "data/raw/Hello/SESSION_0000__MVI_0030.npy",
+      "source_video": "48. Hello/MVI_0030.MOV",
       "hand_frames_in_preview": {
         "left": 30,
         "right": 26
@@ -672,8 +672,8 @@
         "City"
       ],
       "sample_count": 20,
-      "source_sample": "data/raw/Restaurant/SESSION_0065__MVI_3283.npy",
-      "source_video": "22. Restaurant/MVI_3283.MOV",
+      "source_sample": "data/raw/Restaurant/SESSION_0069__MVI_3450.npy",
+      "source_video": "22. Restaurant/MVI_3450.MOV",
       "hand_frames_in_preview": {
         "left": 30,
         "right": 23
@@ -1058,11 +1058,11 @@
         "we"
       ],
       "sample_count": 21,
-      "source_sample": "data/raw/you/SESSION_0199__MVI_9996.npy",
-      "source_video": "41. you/MVI_9996.MOV",
+      "source_sample": "data/raw/you/SESSION_0198__MVI_9926.npy",
+      "source_video": "41. you/MVI_9926.MOV",
       "hand_frames_in_preview": {
         "left": 30,
-        "right": 27
+        "right": 24
       }
     },
     {
