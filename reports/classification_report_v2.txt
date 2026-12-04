@@ -1,0 +1,109 @@
+=== SILENTSPEAK OLD VS NEW MODEL COMPARISON (UNTOUCHED TEST SET) ===
+
+Untouched Test Samples (session-disjoint across 36 classes): 141
+Old Model (silentspeak.onnx)  | Unmirrored Test: Acc=88.65%, MacroF1=86.69%, ZeroClasses=['Alright']
+Old Model (silentspeak.onnx)  | Mirrored Test:   Acc=29.79%, MacroF1=23.78%, ZeroClasses=23
+New Model (silentspeak_v2)    | Train=99.69%, Val=84.06% (MirVal=83.33%)
+New Model (silentspeak_v2)    | Unmirrored Test: Acc=86.52%, MacroF1=84.00%, ZeroClasses=['Alright']
+New Model (silentspeak_v2)    | Mirrored Test:   Acc=90.07%, MacroF1=87.78%, ZeroClasses=['Restaurant', 'she']
+Latency: old=0.38 ms | new=0.35 ms
+
+--- Top 10 Confused Pairs (New Model, Unmirrored Test) ---
+  Alright -> we: 4
+  Location -> Bank: 4
+  I -> you: 3
+  Restaurant -> Pleased: 2
+  Good night -> Good Morning: 1
+  Library -> Train Station: 1
+  Restaurant -> it: 1
+  she -> Restaurant: 1
+  she -> he: 1
+  they -> India: 1
+
+--- Classification Report (New Model, Unmirrored Test) ---
+                precision    recall  f1-score   support
+
+       Alright      0.000     0.000     0.000         4
+          Bank      0.500     1.000     0.667         4
+          City      1.000     1.000     1.000         4
+         Court      1.000     1.000     1.000         4
+  Good Morning      0.500     1.000     0.667         1
+Good afternoon      1.000     1.000     1.000         4
+  Good evening      1.000     1.000     1.000         4
+    Good night      1.000     0.833     0.909         6
+        Ground      1.000     1.000     1.000         4
+         Hello      1.000     1.000     1.000         4
+      Hospital      1.000     1.000     1.000         4
+         House      1.000     1.000     1.000         5
+   How are you      1.000     1.000     1.000         4
+             I      1.000     0.500     0.667         6
+         India      0.800     1.000     0.889         4
+       Library      1.000     0.750     0.857         4
+      Location      1.000     0.200     0.333         5
+        Market      1.000     1.000     1.000         4
+        Office      1.000     1.000     1.000         4
+          Park      1.000     1.000     1.000         5
+       Pleased      0.600     1.000     0.750         3
+    Restaurant      0.500     0.250     0.333         4
+        School      1.000     1.000     1.000         4
+ Store or Shop      1.000     1.000     1.000         6
+Street or Road      1.000     1.000     1.000         4
+        Temple      1.000     1.000     1.000         4
+     Thank you      1.000     1.000     1.000         3
+ Train Station      0.800     1.000     0.889         4
+    University      1.000     1.000     1.000         4
+            he      0.750     1.000     0.857         3
+            it      0.750     1.000     0.857         3
+           she      1.000     0.333     0.500         3
+          they      1.000     0.667     0.800         3
+            we      0.429     1.000     0.600         3
+           you      0.500     1.000     0.667         3
+  you (plural)      1.000     1.000     1.000         3
+
+      accuracy                          0.865       141
+     macro avg      0.865     0.876     0.840       141
+  weighted avg      0.886     0.865     0.847       141
+
+--- Classification Report (New Model, Mirrored Webcam Test) ---
+                precision    recall  f1-score   support
+
+       Alright      1.000     1.000     1.000         4
+          Bank      0.500     1.000     0.667         4
+          City      1.000     1.000     1.000         4
+         Court      1.000     1.000     1.000         4
+  Good Morning      1.000     1.000     1.000         1
+Good afternoon      1.000     1.000     1.000         4
+  Good evening      1.000     1.000     1.000         4
+    Good night      1.000     1.000     1.000         6
+        Ground      1.000     1.000     1.000         4
+         Hello      1.000     1.000     1.000         4
+      Hospital      1.000     1.000     1.000         4
+         House      1.000     1.000     1.000         5
+   How are you      1.000     1.000     1.000         4
+             I      1.000     0.500     0.667         6
+         India      1.000     1.000     1.000         4
+       Library      1.000     1.000     1.000         4
+      Location      1.000     0.200     0.333         5
+        Market      0.800     1.000     0.889         4
+        Office      1.000     1.000     1.000         4
+          Park      1.000     1.000     1.000         5
+       Pleased      0.600     1.000     0.750         3
+    Restaurant      0.000     0.000     0.000         4
+        School      1.000     1.000     1.000         4
+ Store or Shop      1.000     1.000     1.000         6
+Street or Road      1.000     1.000     1.000         4
+        Temple      1.000     1.000     1.000         4
+     Thank you      1.000     1.000     1.000         3
+ Train Station      1.000     1.000     1.000         4
+    University      1.000     1.000     1.000         4
+            he      0.600     1.000     0.750         3
+            it      1.000     1.000     1.000         3
+           she      0.000     0.000     0.000         3
+          they      1.000     1.000     1.000         3
+            we      1.000     1.000     1.000         3
+           you      0.375     1.000     0.545         3
+  you (plural)      1.000     1.000     1.000         3
+
+      accuracy                          0.901       141
+     macro avg      0.885     0.908     0.878       141
+  weighted avg      0.900     0.901     0.880       141

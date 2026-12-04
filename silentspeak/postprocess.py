@@ -35,6 +35,7 @@ class TemporalSmoother:
         self.cooldown_frames = max(0, cooldown_frames)
 
         self._history: Deque[str] = deque(maxlen=self.smoothing_window)
+        self._prob_history: Deque[np.ndarray] = deque(maxlen=3)
         self._conf_history: Deque[float] = deque(maxlen=max(1, confidence_alert_window))
         self._last_emitted: Optional[str] = None
         self._cooldown_remaining: int = 0
@@ -43,6 +44,7 @@ class TemporalSmoother:
 
     def reset(self) -> None:
         self._history.clear()
+        self._prob_history.clear()
         self._conf_history.clear()
         self._last_emitted = None
         self._cooldown_remaining = 0
@@ -51,6 +53,7 @@ class TemporalSmoother:
     def mark_idle(self) -> None:
         """Clear active latch when hand is lowered so the same sign can be performed again."""
         self._history.clear()
+        self._prob_history.clear()
         self._last_emitted = None
         self._cooldown_remaining = 0
         self._idle_streak = 0
@@ -61,10 +64,20 @@ class TemporalSmoother:
         if probs_arr.size == 0 or len(classes) != probs_arr.size:
             raise ValueError("Probability vector length must match classes length.")
 
-        sorted_idx = np.argsort(probs_arr)[::-1]
+        # Reset probability history cleanly if model hot-reloaded with a new class count
+        if self._prob_history and self._prob_history[-1].shape != probs_arr.shape:
+            self.reset()
+
+        self._prob_history.append(probs_arr)
+        if len(self._prob_history) > 1:
+            smoothed_probs = np.mean(np.stack(list(self._prob_history), axis=0), axis=0)
+        else:
+            smoothed_probs = probs_arr
+
+        sorted_idx = np.argsort(smoothed_probs)[::-1]
         top1_idx = int(sorted_idx[0])
-        top1_conf = float(probs_arr[top1_idx])
-        top2_conf = float(probs_arr[sorted_idx[1]]) if probs_arr.size > 1 else 0.0
+        top1_conf = float(smoothed_probs[top1_idx])
+        top2_conf = float(smoothed_probs[sorted_idx[1]]) if smoothed_probs.size > 1 else 0.0
         margin = top1_conf - top2_conf
         top1_label = str(classes[top1_idx])
 

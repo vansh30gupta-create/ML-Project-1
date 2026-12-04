@@ -62,7 +62,7 @@ from silentspeak.settings_page import (
     _enumerate_local_cameras,
     _enumerate_local_voices,
 )
-from silentspeak.sign_directory import SignDirectoryPage
+from silentspeak.sign_directory import LiveSignDirectoryPanel, SignDirectoryPage
 from silentspeak.tts import OfflineTTS
 from silentspeak.ui_settings import UserSettings, load_user_settings, save_user_settings
 from silentspeak.ui_theme import build_stylesheet, resolve_theme_tokens
@@ -869,16 +869,17 @@ class SilentSpeakWindow(QMainWindow):
         self.tabs = QStackedWidget()
         self.setCentralWidget(self.tabs)
 
-        self.live_tab = self._build_live_tab()
         self.directory_tab = SignDirectoryPage(
             manifest_path=self.cfg.root_dir / "data" / "sign_directory" / "manifest.json",
             vocab_path=self.cfg.resolve(self.cfg.paths.vocabulary_path),
             speak_callback=self._speak_directory_word,
         )
+        self.live_tab = self._build_live_tab()
         self.directory_tab.set_current_situation(self.domain_combo.currentText())
         self.directory_tab.back_requested.connect(
             lambda: self.tabs.setCurrentWidget(self.live_tab)
         )
+        self.directory_tab.manifest_reloaded.connect(self._sync_live_directory_panel)
         self.settings_tab = self._build_settings_tab()
         self.admin_tab = self._build_admin_tab()
 
@@ -887,6 +888,22 @@ class SilentSpeakWindow(QMainWindow):
         self.tabs.addWidget(self.settings_tab)
         self.tabs.addWidget(self.admin_tab)
         self.tabs.setCurrentWidget(self.live_tab)
+
+    def _sync_live_directory_panel(self) -> None:
+        if hasattr(self, "live_directory_panel") and hasattr(self, "directory_tab"):
+            self.live_directory_panel.reload_entries(
+                self.directory_tab._entries,
+                self.directory_tab._thumb_cache,
+            )
+            if hasattr(self, "_right_dir_btn"):
+                self._right_dir_btn.setText(
+                    f"Directory ({len(self.directory_tab._entries)})"
+                )
+
+    def _switch_right_panel(self, index: int) -> None:
+        self._right_stack.setCurrentIndex(index)
+        self._right_controls_btn.setChecked(index == 0)
+        self._right_dir_btn.setChecked(index == 1)
 
     def _open_sign_directory(self, focus_current: bool = False) -> None:
         word = None
@@ -1008,7 +1025,33 @@ class SilentSpeakWindow(QMainWindow):
         right_panel.setMaximumWidth(400)
         right_col = QVBoxLayout(right_panel)
         right_col.setContentsMargins(0, 0, 0, 0)
-        right_col.setSpacing(12)
+        right_col.setSpacing(10)
+
+        right_switch_row = QHBoxLayout()
+        right_switch_row.setSpacing(6)
+        self._right_controls_btn = QPushButton("Controls")
+        self._right_controls_btn.setObjectName("CategoryPill")
+        self._right_controls_btn.setCheckable(True)
+        self._right_controls_btn.setChecked(True)
+        self._right_controls_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self._right_dir_btn = QPushButton(
+            f"Directory ({len(self.directory_tab._entries)})"
+        )
+        self._right_dir_btn.setObjectName("CategoryPill")
+        self._right_dir_btn.setCheckable(True)
+        self._right_dir_btn.setChecked(False)
+        self._right_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        right_switch_row.addWidget(self._right_controls_btn, 1)
+        right_switch_row.addWidget(self._right_dir_btn, 1)
+        right_col.addLayout(right_switch_row)
+
+        self._right_stack = QStackedWidget()
+        controls_page = QWidget()
+        controls_vbox = QVBoxLayout(controls_page)
+        controls_vbox.setContentsMargins(0, 0, 0, 0)
+        controls_vbox.setSpacing(0)
 
         ctrl_card = QFrame()
         ctrl_card.setObjectName("Card")
@@ -1016,12 +1059,12 @@ class SilentSpeakWindow(QMainWindow):
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum
         )
         ctrl_layout = QVBoxLayout(ctrl_card)
-        ctrl_layout.setContentsMargins(16, 16, 16, 16)
-        ctrl_layout.setSpacing(12)
+        ctrl_layout.setContentsMargins(14, 12, 14, 12)
+        ctrl_layout.setSpacing(8)
 
         self.start_btn = QPushButton("▶  Start Camera")
         self.start_btn.setObjectName("PrimaryBtn")
-        self.start_btn.setMinimumHeight(48)
+        self.start_btn.setMinimumHeight(42)
         self.start_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.start_btn.setToolTip("Start or stop webcam translation (Shortcut: Space)")
         # CONNECTS TO EXISTING BACKEND: self._toggle_camera
@@ -1138,8 +1181,25 @@ class SilentSpeakWindow(QMainWindow):
         # Default Medium sensitivity (0.55)
         self._on_sensitivity_selected("Medium")
 
-        right_col.addWidget(ctrl_card)
-        right_col.addStretch(1)
+        controls_vbox.addWidget(ctrl_card)
+        controls_vbox.addStretch(1)
+
+        self.live_directory_panel = LiveSignDirectoryPanel(
+            entries=self.directory_tab._entries,
+            thumbnail_cache=self.directory_tab._thumb_cache,
+        )
+        self.live_directory_panel.open_full_requested.connect(
+            lambda: self._open_sign_directory(focus_current=False)
+        )
+        self.live_directory_panel.entry_clicked.connect(
+            self.directory_tab._open_detail_dialog
+        )
+
+        self._right_stack.addWidget(controls_page)
+        self._right_stack.addWidget(self.live_directory_panel)
+        self._right_controls_btn.clicked.connect(lambda: self._switch_right_panel(0))
+        self._right_dir_btn.clicked.connect(lambda: self._switch_right_panel(1))
+        right_col.addWidget(self._right_stack, 1)
 
         mid_layout.addWidget(right_panel, 1)
         root.addLayout(mid_layout, 1)
@@ -2183,6 +2243,10 @@ class SilentSpeakWindow(QMainWindow):
         phrase = self.sentence_builder.add_gesture(label)
         self.tokens_label.setText(f"Signs: {self.sentence_builder.get_token_stream_text()}")
         self._set_output_sentence(phrase, sign_label=label, conf=confidence)
+        if hasattr(self, "live_directory_panel"):
+            self.live_directory_panel.schedule_active_sign(label, model_type="dynamic", confidence=confidence)
+        if hasattr(self, "directory_tab"):
+            self.directory_tab.schedule_active_sign(label, model_type="dynamic")
         if self.speak_chk.isChecked():
             self.tts.speak(phrase)
         self._maybe_log(label, confidence)
@@ -2200,6 +2264,10 @@ class SilentSpeakWindow(QMainWindow):
         self.tokens_label.setText(f"Spelling: {' '.join(self.spelled_letters)}")
         self.caption_label.setText(spelled)
         self.detected_sign_lbl.setText(f"LETTER {letter.upper()}  ·  {confidence:.0%}")
+        if hasattr(self, "live_directory_panel"):
+            self.live_directory_panel.schedule_active_sign(letter, model_type="static", confidence=confidence)
+        if hasattr(self, "directory_tab"):
+            self.directory_tab.schedule_active_sign(letter, model_type="static")
 
     def _alpha_space(self) -> None:
         if self.spelled_letters and self.spelled_letters[-1] != " ":

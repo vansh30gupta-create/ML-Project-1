@@ -26,8 +26,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from silentspeak.ui_widgets import draw_gesture_emblem
-
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv"}
 DEFAULT_CATEGORIES = (
@@ -40,7 +38,11 @@ DEFAULT_CATEGORIES = (
     "A-Z",
 )
 
-# Standard 21-landmark single-hand bone pairs for optional .npy landmark preview
+# Upper-body pose (0..8) and standard 21-landmark hand edges for 51-landmark sequences
+_POSE_EDGES = (
+    (1, 2), (1, 7), (2, 8), (7, 8),
+    (1, 3), (3, 5), (2, 4), (4, 6),
+)
 _HAND_EDGES = (
     (0, 1), (1, 2), (2, 3), (3, 4),
     (0, 5), (5, 6), (6, 7), (7, 8),
@@ -52,7 +54,7 @@ _HAND_EDGES = (
 
 @dataclass
 class SignDirectoryEntry:
-    """Single word or letter entry loaded from data/sign_directory/manifest.json."""
+    """Single trained model class entry loaded from data/sign_directory/manifest.json."""
 
     word: str
     category: str
@@ -61,10 +63,64 @@ class SignDirectoryEntry:
     media_path: Optional[Path] = None
     instruction: str = ""
     related: list[str] = field(default_factory=list)
+    entry_id: str = ""
+    class_name: str = ""
+    display_name: str = ""
+    model_type: str = ""
+    class_index: int = -1
+    thumbnail_rel: str = ""
+    thumbnail_path: Optional[Path] = None
+    sample_count: int = 0
+    source_sample: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.class_name:
+            self.class_name = self.word
+        if not self.model_type:
+            self.model_type = "static" if self.category == "A-Z" else "dynamic"
+        if not self.display_name:
+            if self.model_type == "static":
+                self.display_name = f"Letter {self.word.upper()}"
+            elif self.word == "I":
+                self.display_name = "I (Pronoun)"
+            else:
+                self.display_name = self.word[:1].upper() + self.word[1:]
+        if not self.entry_id:
+            prefix = "alpha" if self.model_type == "static" else "word"
+            self.entry_id = f"{prefix}:{self.class_name}"
+        if self.thumbnail_path is None and self.media_path is not None:
+            if self.media_path.suffix.lower() in IMAGE_EXTS:
+                self.thumbnail_path = self.media_path
 
     @property
     def has_media(self) -> bool:
-        return self.media_path is not None and self.media_path.is_file()
+        return (self.media_path is not None and self.media_path.is_file()) or (
+            self.thumbnail_path is not None and self.thumbnail_path.is_file()
+        )
+
+    @property
+    def preview_image_path(self) -> Optional[Path]:
+        if self.thumbnail_path is not None and self.thumbnail_path.is_file():
+            return self.thumbnail_path
+        if (
+            self.media_path is not None
+            and self.media_path.is_file()
+            and self.media_path.suffix.lower() in IMAGE_EXTS
+        ):
+            return self.media_path
+        return None
+
+
+def build_thumbnail_cache(entries: list[SignDirectoryEntry]) -> dict[Path, QPixmap]:
+    """Load and cache all resting sign preview pixmaps once on startup/reload."""
+    cache: dict[Path, QPixmap] = {}
+    for entry in entries:
+        img_path = entry.preview_image_path
+        if img_path is not None and img_path not in cache:
+            pix = QPixmap(str(img_path))
+            if not pix.isNull():
+                cache[img_path] = pix
+    return cache
 
 
 def _fallback_entries_from_vocab(vocab_path: Optional[Path]) -> list[SignDirectoryEntry]:
@@ -135,10 +191,24 @@ def load_sign_manifest(
             candidate = (base_dir / media_rel).resolve()
             if candidate.is_file():
                 resolved = candidate
+
+        thumb_rel = str(item.get("thumbnail", "") or "").strip()
+        thumb_resolved: Optional[Path] = None
+        if thumb_rel:
+            t_cand = (base_dir / thumb_rel).resolve()
+            if t_cand.is_file():
+                thumb_resolved = t_cand
+        if thumb_resolved is None and resolved is not None and resolved.suffix.lower() in IMAGE_EXTS:
+            thumb_resolved = resolved
+
         instruction = str(item.get("instruction", "")).strip() or (
             f"Perform the {word} gesture steadily in good light."
         )
         related = [str(r) for r in item.get("related", []) if str(r).strip()]
+        raw_idx = item.get("class_index", -1)
+        class_index = int(raw_idx) if isinstance(raw_idx, (int, float)) else -1
+        raw_cnt = item.get("sample_count", 0)
+        sample_count = int(raw_cnt) if isinstance(raw_cnt, (int, float)) else 0
         entries.append(
             SignDirectoryEntry(
                 word=word,
@@ -148,6 +218,15 @@ def load_sign_manifest(
                 media_path=resolved,
                 instruction=instruction,
                 related=related,
+                entry_id=str(item.get("id", "") or "").strip(),
+                class_name=str(item.get("class_name", word) or word).strip(),
+                display_name=str(item.get("display_name", "") or "").strip(),
+                model_type=str(item.get("model_type", "") or "").strip(),
+                class_index=class_index,
+                thumbnail_rel=thumb_rel,
+                thumbnail_path=thumb_resolved,
+                sample_count=sample_count,
+                source_sample=str(item.get("source_sample", "") or "").strip(),
             )
         )
     return categories, entries
@@ -200,12 +279,13 @@ def attach_reference_clip(
 
 
 class LazyClipPreview(QFrame):
-    """Lightweight sign media box that only decodes video/GIF/landmarks while playing."""
+    """Lightweight sign media box backed by startup thumbnail cache and lazy GIF/clip decoding."""
 
     def __init__(
         self,
         entry: SignDirectoryEntry,
         preview_height: int = 128,
+        thumbnail_cache: Optional[dict[Path, QPixmap]] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -217,7 +297,17 @@ class LazyClipPreview(QFrame):
         self._npy_frames: Optional[np.ndarray] = None
         self._npy_idx = 0
         self._static_pixmap: Optional[QPixmap] = None
-        self._placeholder_pixmap = self._make_placeholder()
+
+        img_path = entry.preview_image_path
+        if img_path is not None:
+            if thumbnail_cache is not None and img_path in thumbnail_cache:
+                self._static_pixmap = thumbnail_cache[img_path]
+            else:
+                loaded = QPixmap(str(img_path))
+                if not loaded.isNull():
+                    self._static_pixmap = loaded
+                    if thumbnail_cache is not None:
+                        thumbnail_cache[img_path] = loaded
 
         self.setObjectName("SignMediaBox")
         self.setFixedHeight(preview_height)
@@ -230,11 +320,12 @@ class LazyClipPreview(QFrame):
         self.media_lbl = QLabel()
         self.media_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.media_lbl.setScaledContents(False)
+        self.media_lbl.setWordWrap(True)
         layout.addWidget(self.media_lbl, 1)
 
-        badge_text = "▶ Hover for clip" if entry.has_media else "Illustration · Clip pending"
-        self.badge_lbl = QLabel(badge_text)
+        self.badge_lbl = QLabel(self._default_badge_text())
         self.badge_lbl.setObjectName("MutedText")
+        self.badge_lbl.setWordWrap(True)
         self.badge_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.badge_lbl)
 
@@ -243,21 +334,29 @@ class LazyClipPreview(QFrame):
 
         self._render_still()
 
-    def _make_placeholder(self) -> QPixmap:
-        emblem_size = max(56, min(110, self._preview_height - 42))
-        return draw_gesture_emblem(self.entry.word, size=emblem_size, accent="#60A5FA")
+    def _default_badge_text(self) -> str:
+        if self.entry.media_path is not None and self.entry.media_path.is_file():
+            if self.entry.media_path.suffix.lower() in IMAGE_EXTS:
+                return "Static · Real dataset crop"
+            return "▶ Hover for motion GIF"
+        if self._static_pixmap is not None and not self._static_pixmap.isNull():
+            return "Keyframe strip"
+        return "No reference image"
 
     def _render_still(self) -> None:
         self.media_lbl.setMovie(None)
         if self._static_pixmap is not None and not self._static_pixmap.isNull():
+            target_w = min(220, max(120, self.width() - 24))
+            target_h = max(64, self._preview_height - 34)
             scaled = self._static_pixmap.scaled(
-                QSize(max(120, self.width() - 16), max(64, self._preview_height - 34)),
+                QSize(target_w, target_h),
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
             self.media_lbl.setPixmap(scaled)
         else:
-            self.media_lbl.setPixmap(self._placeholder_pixmap)
+            self.media_lbl.clear()
+            self.media_lbl.setText(f"{self.entry.display_name}\nNo reference image")
 
     def start_playback(self) -> None:
         """Start lazy decoding only on demand (hover, focus, or detail dialog)."""
@@ -266,7 +365,7 @@ class LazyClipPreview(QFrame):
         self._playing = True
         path = self.entry.media_path
         if path is None or not path.is_file():
-            self.badge_lbl.setText("No clip attached yet")
+            self.badge_lbl.setText("No reference image")
             return
 
         ext = path.suffix.lower()
@@ -274,13 +373,16 @@ class LazyClipPreview(QFrame):
             if self._static_pixmap is None:
                 self._static_pixmap = QPixmap(str(path))
             self._render_still()
-            self.badge_lbl.setText("🖼 Reference image")
+            self.badge_lbl.setText("Static · Real dataset crop")
         elif ext == ".gif":
             self._movie = QMovie(str(path))
             self._movie.setCacheMode(QMovie.CacheMode.CacheNone)
+            self._movie.setScaledSize(
+                QSize(max(160, self.width() - 18), max(80, self._preview_height - 34))
+            )
             self.media_lbl.setMovie(self._movie)
             self._movie.start()
-            self.badge_lbl.setText("● Playing loop")
+            self.badge_lbl.setText("● Playing landmark loop")
         elif ext in VIDEO_EXTS:
             cap = cv2.VideoCapture(str(path))
             if cap.isOpened():
@@ -320,9 +422,7 @@ class LazyClipPreview(QFrame):
             self._cap.release()
             self._cap = None
         self._npy_frames = None
-        self.badge_lbl.setText(
-            "▶ Hover for clip" if self.entry.has_media else "Illustration · Clip pending"
-        )
+        self.badge_lbl.setText(self._default_badge_text())
         self._render_still()
 
     def _step_playback(self) -> None:
@@ -358,7 +458,7 @@ class LazyClipPreview(QFrame):
         pix.fill(QColor("#0F172A"))
         pts_count = len(vec) // 3
         if pts_count <= 0:
-            return self._placeholder_pixmap
+            return pix
         pts = vec[: pts_count * 3].reshape(pts_count, 3)
         xs = pts[:, 0]
         ys = pts[:, 1]
@@ -381,18 +481,32 @@ class LazyClipPreview(QFrame):
             py = int((h - (y_max - y_min) * scale) / 2 + (ys[idx] - y_min) * scale)
             return px, py
 
-        painter.setPen(QPen(QColor("#60A5FA"), 2))
-        for a, b in _HAND_EDGES:
-            pa, pb = to_px(a), to_px(b)
-            if pa and pb:
-                painter.drawLine(pa[0], pa[1], pb[0], pb[1])
+        # Pose (0..8) when full 51-landmark array is present, otherwise single hand (0..20)
+        if pts_count >= 51:
+            painter.setPen(QPen(QColor("#64748B"), 2))
+            for a, b in _POSE_EDGES:
+                pa, pb = to_px(a), to_px(b)
+                if pa and pb:
+                    painter.drawLine(pa[0], pa[1], pb[0], pb[1])
+            for offset, col_hex in ((9, "#38BDF8"), (30, "#34D399")):
+                painter.setPen(QPen(QColor(col_hex), 2))
+                for a, b in _HAND_EDGES:
+                    pa, pb = to_px(offset + a), to_px(offset + b)
+                    if pa and pb:
+                        painter.drawLine(pa[0], pa[1], pb[0], pb[1])
+        else:
+            painter.setPen(QPen(QColor("#60A5FA"), 2))
+            for a, b in _HAND_EDGES:
+                pa, pb = to_px(a), to_px(b)
+                if pa and pb:
+                    painter.drawLine(pa[0], pa[1], pb[0], pb[1])
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor("#F8FAFC"))
-        for i in range(min(pts_count, 42)):
+        for i in range(min(pts_count, 51)):
             p = to_px(i)
             if p:
-                painter.drawEllipse(p[0] - 2, p[1] - 2, 5, 5)
+                painter.drawEllipse(p[0] - 2, p[1] - 2, 4, 4)
         painter.end()
         return pix
 
@@ -402,32 +516,42 @@ class LazyClipPreview(QFrame):
 
 
 class SignCard(QFrame):
-    """Clickable, keyboard-accessible card showing word, lazy preview, and 1-line guide."""
+    """Clickable, keyboard-accessible card showing display name, raw class, and cached preview."""
 
     activated = pyqtSignal(object)
     hover_started = pyqtSignal(object)
     hover_ended = pyqtSignal(object)
 
-    def __init__(self, entry: SignDirectoryEntry, parent: Optional[QWidget] = None) -> None:
+    def __init__(
+        self,
+        entry: SignDirectoryEntry,
+        thumbnail_cache: Optional[dict[Path, QPixmap]] = None,
+        parent: Optional[QWidget] = None,
+    ) -> None:
         super().__init__(parent)
         self.entry = entry
         self.setObjectName("SignCard")
+        self.setProperty("activeMatch", "false")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
-        self.setToolTip(f"{entry.word} — {entry.instruction}\nClick for full details")
-        self.setMinimumHeight(232)
+        self.setToolTip(
+            f"{entry.display_name} (class: {entry.class_name}) — {entry.instruction}\nClick for details"
+        )
+        self.setMinimumHeight(254)
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(6)
 
-        self.preview = LazyClipPreview(entry, preview_height=118)
+        self.preview = LazyClipPreview(entry, preview_height=118, thumbnail_cache=thumbnail_cache)
         layout.addWidget(self.preview)
 
         title_row = QHBoxLayout()
         title_row.setSpacing(6)
-        self.word_lbl = QLabel(entry.word)
+        self.word_lbl = QLabel(entry.display_name)
         self.word_lbl.setObjectName("SignCardTitle")
         self.word_lbl.setWordWrap(True)
 
@@ -437,10 +561,28 @@ class SignCard(QFrame):
         title_row.addWidget(self.cat_lbl)
         layout.addLayout(title_row)
 
+        model_tag = "Dynamic" if entry.model_type == "dynamic" else "Static A–Z"
+        idx_str = f"#{entry.class_index}" if entry.class_index >= 0 else ""
+        cnt_unit = "clips" if entry.model_type == "dynamic" else "imgs"
+        cnt_str = f" · {entry.sample_count} {cnt_unit}" if entry.sample_count > 0 else ""
+        raw_str = f" · raw '{entry.class_name}'" if entry.class_name != entry.display_name else ""
+        self.meta_lbl = QLabel(f"{model_tag} {idx_str}{raw_str}{cnt_str}".strip())
+        self.meta_lbl.setObjectName("MutedText")
+        self.meta_lbl.setWordWrap(True)
+        layout.addWidget(self.meta_lbl)
+
         self.instr_lbl = QLabel(entry.instruction)
         self.instr_lbl.setObjectName("SecondaryText")
         self.instr_lbl.setWordWrap(True)
         layout.addWidget(self.instr_lbl, 1)
+
+    def set_active_match(self, active: bool) -> None:
+        val = "true" if active else "false"
+        if self.property("activeMatch") != val:
+            self.setProperty("activeMatch", val)
+            self.style().unpolish(self)
+            self.style().polish(self)
+            self.update()
 
     def start_preview(self) -> None:
         self.preview.start_playback()
@@ -524,14 +666,20 @@ class SignDetailDialog(QDialog):
     def _render_entry(self, entry: SignDirectoryEntry) -> None:
         self._clear_layout()
         self._entry = entry
-        self.setWindowTitle(f"How to Sign: {entry.word}")
+        self.setWindowTitle(f"How to Sign: {entry.display_name}")
 
         header = QHBoxLayout()
         header.setSpacing(10)
-        title = QLabel(entry.word)
+        title = QLabel(entry.display_name)
         title.setObjectName("SectionTitle")
-        meta = QLabel(f"{entry.category}  ·  {', '.join(entry.situations)}")
+        model_label = "Dynamic Word" if entry.model_type == "dynamic" else "Static A–Z"
+        idx_str = f"#{entry.class_index}" if entry.class_index >= 0 else ""
+        cnt_str = f" · {entry.sample_count} samples" if entry.sample_count > 0 else ""
+        meta = QLabel(
+            f"{model_label} {idx_str} · class '{entry.class_name}'{cnt_str} · {', '.join(entry.situations)}"
+        )
         meta.setObjectName("SecondaryText")
+        meta.setWordWrap(True)
         header.addWidget(title)
         header.addStretch(1)
         header.addWidget(meta)
@@ -615,10 +763,251 @@ class SignDetailDialog(QDialog):
         super().closeEvent(event)
 
 
+class LiveSignTile(QFrame):
+    """Compact cached sign tile for the right-side panel inside Live Translation."""
+
+    activated = pyqtSignal(object)
+
+    def __init__(
+        self,
+        entry: SignDirectoryEntry,
+        thumbnail_cache: Optional[dict[Path, QPixmap]] = None,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.entry = entry
+        self.setObjectName("LiveSignTile")
+        self.setProperty("activeMatch", "false")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(
+            f"{entry.display_name} ({entry.model_type} #{entry.class_index}) — {entry.instruction}"
+        )
+
+        vbox = QVBoxLayout(self)
+        vbox.setContentsMargins(6, 6, 6, 6)
+        vbox.setSpacing(4)
+
+        thumb_lbl = QLabel()
+        thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        thumb_lbl.setFixedHeight(46)
+        img_path = entry.preview_image_path
+        pix = thumbnail_cache.get(img_path) if (thumbnail_cache and img_path) else None
+        if pix is not None and not pix.isNull():
+            thumb_lbl.setPixmap(
+                pix.scaled(
+                    QSize(124, 42),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+        else:
+            thumb_lbl.setObjectName("MutedText")
+            thumb_lbl.setText("No ref")
+        vbox.addWidget(thumb_lbl)
+
+        name_lbl = QLabel(entry.display_name)
+        name_lbl.setObjectName("SecondaryText")
+        name_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        name_lbl.setWordWrap(True)
+        vbox.addWidget(name_lbl)
+
+        tag_str = "Dynamic" if entry.model_type == "dynamic" else "A–Z"
+        meta_lbl = QLabel(f"{tag_str} · #{entry.class_index}" if entry.class_index >= 0 else tag_str)
+        meta_lbl.setObjectName("MutedText")
+        meta_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        vbox.addWidget(meta_lbl)
+
+    def set_active_match(self, active: bool) -> None:
+        val = "true" if active else "false"
+        if self.property("activeMatch") != val:
+            self.setProperty("activeMatch", val)
+            self.style().unpolish(self)
+            self.style().polish(self)
+            self.update()
+
+    def mouseReleaseEvent(self, evt) -> None:  # type: ignore[override]
+        if evt.button() == Qt.MouseButton.LeftButton:
+            self.activated.emit(self.entry)
+        super().mouseReleaseEvent(evt)
+
+
+class LiveSignDirectoryPanel(QFrame):
+    """Compact, scrollable Sign Directory embedded in the Live tab's right panel."""
+
+    open_full_requested = pyqtSignal()
+    entry_clicked = pyqtSignal(object)
+
+    def __init__(
+        self,
+        entries: list[SignDirectoryEntry],
+        thumbnail_cache: dict[Path, QPixmap],
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("Card")
+        self.setMinimumHeight(175)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+
+        self._entries = list(entries)
+        self._thumb_cache = thumbnail_cache
+        self._tiles: list[LiveSignTile] = []
+        self._tile_by_id: dict[str, LiveSignTile] = {}
+        self._active_filter = "all"
+        self._highlighted_id: Optional[str] = None
+        self._pending_highlight: Optional[Tuple[str, str, float]] = None
+
+        self._highlight_timer = QTimer(self)
+        self._highlight_timer.setSingleShot(True)
+        self._highlight_timer.setInterval(120)
+        self._highlight_timer.timeout.connect(self._apply_pending_highlight)
+
+        vbox = QVBoxLayout(self)
+        vbox.setContentsMargins(12, 10, 12, 10)
+        vbox.setSpacing(6)
+
+        header = QHBoxLayout()
+        header.setSpacing(6)
+        self.title_lbl = QLabel(f"Sign Directory ({len(self._entries)})")
+        self.title_lbl.setObjectName("SectionTitle")
+        self.expand_btn = QPushButton("Full View →")
+        self.expand_btn.setObjectName("GhostBtn")
+        self.expand_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.expand_btn.setToolTip("Open the full-page interactive Sign Directory")
+        self.expand_btn.clicked.connect(self.open_full_requested.emit)
+        header.addWidget(self.title_lbl, 1)
+        header.addWidget(self.expand_btn)
+        vbox.addLayout(header)
+
+        self.active_lbl = QLabel("Active match: —")
+        self.active_lbl.setObjectName("MutedText")
+        vbox.addWidget(self.active_lbl)
+
+        self.search_input = QLineEdit()
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setPlaceholderText("🔍  Filter 62 signs...")
+        self.search_input.textChanged.connect(lambda _t: self._rebuild_tiles())
+        vbox.addWidget(self.search_input)
+
+        filter_row = QHBoxLayout()
+        filter_row.setSpacing(6)
+        self._mode_pills: dict[str, QPushButton] = {}
+        for key, label in (("all", "All"), ("dynamic", "Words"), ("static", "A–Z")):
+            btn = QPushButton(label)
+            btn.setObjectName("CategoryPill")
+            btn.setCheckable(True)
+            btn.setChecked(key == "all")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _=False, k=key: self._select_mode_filter(k))
+            self._mode_pills[key] = btn
+            filter_row.addWidget(btn, 1)
+        vbox.addLayout(filter_row)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        self.grid_host = QWidget()
+        self.grid_layout = QGridLayout(self.grid_host)
+        self.grid_layout.setContentsMargins(0, 0, 4, 4)
+        self.grid_layout.setSpacing(6)
+        self.scroll.setWidget(self.grid_host)
+        vbox.addWidget(self.scroll, 1)
+
+        self._rebuild_tiles()
+
+    def reload_entries(
+        self,
+        entries: list[SignDirectoryEntry],
+        thumbnail_cache: dict[Path, QPixmap],
+    ) -> None:
+        self._entries = list(entries)
+        self._thumb_cache = thumbnail_cache
+        self.title_lbl.setText(f"Sign Directory ({len(self._entries)})")
+        self._rebuild_tiles()
+
+    def _select_mode_filter(self, key: str) -> None:
+        self._active_filter = key
+        for k, btn in self._mode_pills.items():
+            btn.setChecked(k == key)
+        self._rebuild_tiles()
+
+    def _rebuild_tiles(self) -> None:
+        for t in self._tiles:
+            self.grid_layout.removeWidget(t)
+            t.hide()
+            t.setParent(None)
+            t.deleteLater()
+        self._tiles.clear()
+        self._tile_by_id.clear()
+
+        q = self.search_input.text().strip().lower()
+        shown = []
+        for entry in self._entries:
+            if self._active_filter != "all" and entry.model_type != self._active_filter:
+                continue
+            if q and q not in f"{entry.display_name} {entry.class_name} {entry.category}".lower():
+                continue
+            shown.append(entry)
+
+        for idx, entry in enumerate(shown):
+            tile = LiveSignTile(entry, thumbnail_cache=self._thumb_cache)
+            tile.activated.connect(self.entry_clicked.emit)
+            if self._highlighted_id == entry.entry_id:
+                tile.set_active_match(True)
+            self._tiles.append(tile)
+            self._tile_by_id[entry.entry_id] = tile
+            r, c = divmod(idx, 2)
+            self.grid_layout.addWidget(tile, r, c)
+        self.grid_layout.setColumnStretch(0, 1)
+        self.grid_layout.setColumnStretch(1, 1)
+
+    def schedule_active_sign(self, label: str, model_type: str = "", confidence: float = 0.0) -> None:
+        """Debounced GUI-thread highlight update for live predictions."""
+        self._pending_highlight = (label, model_type, confidence)
+        self._highlight_timer.start()
+
+    def clear_active_sign(self) -> None:
+        self._highlight_timer.stop()
+        self._pending_highlight = None
+        if self._highlighted_id and self._highlighted_id in self._tile_by_id:
+            self._tile_by_id[self._highlighted_id].set_active_match(False)
+        self._highlighted_id = None
+        self.active_lbl.setText("Active match: —")
+
+    def _apply_pending_highlight(self) -> None:
+        if not self._pending_highlight:
+            return
+        label, model_type, conf = self._pending_highlight
+        clean = label.strip().lower()
+        match_entry: Optional[SignDirectoryEntry] = None
+        for entry in self._entries:
+            if model_type and entry.model_type != model_type:
+                continue
+            if entry.class_name.lower() == clean or entry.word.lower() == clean:
+                match_entry = entry
+                break
+        if match_entry is None:
+            self.active_lbl.setText(f"Active match: {label} ({conf:.0%})")
+            return
+
+        if self._highlighted_id and self._highlighted_id in self._tile_by_id:
+            self._tile_by_id[self._highlighted_id].set_active_match(False)
+        self._highlighted_id = match_entry.entry_id
+        self.active_lbl.setText(
+            f"Active match: {match_entry.display_name} ({conf:.0%})"
+        )
+        tile = self._tile_by_id.get(match_entry.entry_id)
+        if tile is not None:
+            tile.set_active_match(True)
+            self.scroll.ensureWidgetVisible(tile, 8, 24)
+
+
 class SignDirectoryPage(QWidget):
-    """Page 2: Offline Sign Directory with search, category & situation filters, and responsive grid."""
+    """Page 2: Offline Sign Directory with startup thumbnail caching and model-verified entries."""
 
     back_requested = pyqtSignal()
+    manifest_reloaded = pyqtSignal()
     # FUTURE HOOK: Practice mode is intentionally not built in Phase 4.
     # Connect a future practice controller to this signal or register_practice_hook().
     practice_requested = pyqtSignal(str)
@@ -637,12 +1026,21 @@ class SignDirectoryPage(QWidget):
         self._practice_hook: Optional[Callable[[str], None]] = None
 
         self._categories, self._entries = load_sign_manifest(manifest_path, vocab_path)
+        self._thumb_cache: dict[Path, QPixmap] = build_thumbnail_cache(self._entries)
         self._entry_lookup = self._build_lookup(self._entries)
         self._active_category = "All"
+        self._active_model_type = "all"
         self._current_situation = "General"
         self._cards: list[SignCard] = []
         self._active_hover_card: Optional[SignCard] = None
+        self._active_match_id: Optional[str] = None
+        self._pending_match: Optional[Tuple[str, str]] = None
         self._current_cols = 3
+
+        self._match_debounce = QTimer(self)
+        self._match_debounce.setSingleShot(True)
+        self._match_debounce.setInterval(120)
+        self._match_debounce.timeout.connect(self._apply_pending_match)
 
         self._build_ui()
         self._apply_filters()
@@ -651,10 +1049,22 @@ class SignDirectoryPage(QWidget):
     def _build_lookup(entries: list[SignDirectoryEntry]) -> dict[str, SignDirectoryEntry]:
         lookup: dict[str, SignDirectoryEntry] = {}
         for entry in entries:
+            if entry.entry_id:
+                lookup[entry.entry_id.lower()] = entry
+            typed_key = f"{entry.model_type}:{entry.word.lower()}"
+            lookup[typed_key] = entry
             key = entry.word.lower()
-            if key not in lookup or entry.category != "A-Z":
+            if key not in lookup or entry.model_type == "dynamic":
                 lookup[key] = entry
         return lookup
+
+    def resolve_entry(self, word: str, model_type: str = "") -> Optional[SignDirectoryEntry]:
+        clean = word.strip().lower()
+        if model_type:
+            hit = self._entry_lookup.get(f"{model_type}:{clean}")
+            if hit is not None:
+                return hit
+        return self._entry_lookup.get(clean)
 
     def register_practice_hook(self, callback: Callable[[str], None]) -> None:
         """Future hook for opening interactive Practice Mode for a given sign word."""
@@ -674,11 +1084,30 @@ class SignDirectoryPage(QWidget):
         return ok
 
     def reload_manifest(self) -> None:
-        """Reload manifest.json safely and refresh visible cards."""
+        """Reload manifest.json safely, refresh thumbnail cache, and rebuild cards."""
         self._stop_all_previews()
         self._categories, self._entries = load_sign_manifest(self.manifest_path, self.vocab_path)
+        self._thumb_cache = build_thumbnail_cache(self._entries)
         self._entry_lookup = self._build_lookup(self._entries)
         self._apply_filters()
+        self.manifest_reloaded.emit()
+
+    def schedule_active_sign(self, label: str, model_type: str = "") -> None:
+        """Thread-safe debounced card highlighting for live recognized signs."""
+        self._pending_match = (label, model_type)
+        self._match_debounce.start()
+
+    def _apply_pending_match(self) -> None:
+        if not self._pending_match:
+            return
+        label, model_type = self._pending_match
+        entry = self.resolve_entry(label, model_type=model_type)
+        new_id = entry.entry_id if entry is not None else None
+        if new_id == self._active_match_id:
+            return
+        self._active_match_id = new_id
+        for card in self._cards:
+            card.set_active_match(new_id is not None and card.entry.entry_id == new_id)
 
     def set_current_situation(self, situation: str) -> None:
         """Keep Situation filter aligned with Live Translation's active situation."""
@@ -695,9 +1124,20 @@ class SignDirectoryPage(QWidget):
         """Jump into Sign Directory cleanly from Live Translation's 'How to sign?' shortcut."""
         if situation:
             self.set_current_situation(situation)
-        clean = (word or "").replace("Quick: ", "").replace("Letter: ", "").strip()
-        if clean and clean.lower() in self._entry_lookup and "listening" not in clean.lower():
-            self.search_edit.setText(clean)
+        raw_txt = (word or "").strip()
+        is_letter = raw_txt.upper().startswith("LETTER ")
+        clean = (
+            raw_txt.replace("Quick: ", "")
+            .replace("Letter: ", "")
+            .replace("LETTER ", "")
+            .strip()
+        )
+        target = self.resolve_entry(clean, model_type="static" if is_letter else "")
+        if target is not None and "listening" not in clean.lower():
+            self.search_edit.setText(target.word)
+            if is_letter:
+                self._select_model_type("static")
+                return
         self._apply_filters()
 
     def _build_ui(self) -> None:
@@ -777,6 +1217,23 @@ class SignDirectoryPage(QWidget):
             self._cat_buttons[cat] = btn
             cat_row.addWidget(btn)
         cat_row.addStretch(1)
+
+        self._model_buttons: dict[str, QPushButton] = {}
+        for key, label in (
+            ("all", "All Models"),
+            ("dynamic", "Dynamic Words"),
+            ("static", "Static A–Z"),
+        ):
+            mbtn = QPushButton(label)
+            mbtn.setObjectName("CategoryPill")
+            mbtn.setCheckable(True)
+            mbtn.setChecked(key == "all")
+            mbtn.setMinimumHeight(44)
+            mbtn.setCursor(Qt.CursorShape.PointingHandCursor)
+            mbtn.clicked.connect(lambda _=False, m=key: self._select_model_type(m))
+            self._model_buttons[key] = mbtn
+            cat_row.addWidget(mbtn)
+
         filter_vbox.addLayout(cat_row)
         root.addWidget(filter_card)
 
@@ -818,7 +1275,16 @@ class SignDirectoryPage(QWidget):
     def reset_filters(self) -> None:
         self.search_edit.clear()
         self.situation_filter_btn.setChecked(False)
+        self._active_model_type = "all"
+        for m, btn in self._model_buttons.items():
+            btn.setChecked(m == "all")
         self._select_category("All")
+
+    def _select_model_type(self, model_type: str) -> None:
+        self._active_model_type = model_type
+        for m, btn in self._model_buttons.items():
+            btn.setChecked(m == model_type)
+        self._apply_filters()
 
     def _select_category(self, category: str) -> None:
         self._active_category = category
@@ -829,6 +1295,7 @@ class SignDirectoryPage(QWidget):
     def _filtered_entries(self) -> list[SignDirectoryEntry]:
         q = self.search_edit.text().strip().lower()
         cat = self._active_category
+        mtype = self._active_model_type
         match_sit = self.situation_filter_btn.isChecked()
         sit = self._current_situation.lower()
 
@@ -836,10 +1303,15 @@ class SignDirectoryPage(QWidget):
         for entry in self._entries:
             if cat != "All" and entry.category != cat:
                 continue
+            if mtype != "all" and entry.model_type != mtype:
+                continue
             if match_sit and sit not in [s.lower() for s in entry.situations]:
                 continue
             if q:
-                hay = f"{entry.word} {entry.category} {entry.instruction}".lower()
+                hay = (
+                    f"{entry.display_name} {entry.word} "
+                    f"{entry.class_name} {entry.category} {entry.instruction}"
+                ).lower()
                 if q not in hay:
                     continue
             matched.append(entry)
@@ -849,17 +1321,23 @@ class SignDirectoryPage(QWidget):
         self._stop_all_previews()
         for card in self._cards:
             self.grid_layout.removeWidget(card)
+            card.hide()
+            card.setParent(None)
             card.deleteLater()
         self._cards.clear()
 
     def _compute_columns(self) -> int:
         avail = max(600, self.scroll.viewport().width())
-        return max(2, min(4, avail // 280))
+        return max(2, min(4, avail // 300))
 
     def _apply_filters(self) -> None:
         self._clear_grid()
         items = self._filtered_entries()
-        self.count_lbl.setText(f"Showing {len(items)} of {len(self._entries)} signs")
+        dyn_n = sum(1 for e in self._entries if e.model_type == "dynamic")
+        sta_n = sum(1 for e in self._entries if e.model_type == "static")
+        self.count_lbl.setText(
+            f"Showing {len(items)} of {len(self._entries)} signs ({dyn_n} dynamic · {sta_n} static)"
+        )
 
         has_items = len(items) > 0
         self.scroll.setVisible(has_items)
@@ -870,7 +1348,9 @@ class SignDirectoryPage(QWidget):
         cols = self._compute_columns()
         self._current_cols = cols
         for idx, entry in enumerate(items):
-            card = SignCard(entry)
+            card = SignCard(entry, thumbnail_cache=self._thumb_cache)
+            if self._active_match_id and entry.entry_id == self._active_match_id:
+                card.set_active_match(True)
             card.activated.connect(self._open_detail_dialog)
             card.hover_started.connect(self._on_card_hover_started)
             card.hover_ended.connect(self._on_card_hover_ended)
@@ -923,6 +1403,10 @@ class SignDirectoryPage(QWidget):
         )
         dlg.setStyleSheet(self.window().styleSheet())
         dlg.exec()
+
+    def showEvent(self, evt) -> None:  # type: ignore[override]
+        super().showEvent(evt)
+        self._relayout_grid()
 
     def resizeEvent(self, evt) -> None:  # type: ignore[override]
         super().resizeEvent(evt)

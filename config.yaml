@@ -28,20 +28,23 @@ landmarks:
   min_tracking_confidence: 0.5
 
 inference:
-  model_path: "artifacts/models/silentspeak.onnx"
+  model_path: "artifacts/models/silentspeak_v2.onnx"
   classes_path: "artifacts/models/classes.json"
   alphabet_model_path: "artifacts/models/silentspeak_alphabet.onnx"
   alphabet_classes_path: "artifacts/models/alphabet_classes.json"
   lip_model_path: "artifacts/models/silentspeak_lipcue.onnx"
   lip_classes_path: "artifacts/models/lipcue_classes.json"
   prebuilt_gesture_model_path: "artifacts/mediapipe_models/gesture_recognizer.task"
-  confidence_threshold: 0.55
-  margin_threshold: 0.08
-  smoothing_window: 7
-  majority_min_votes: 4
-  cooldown_frames: 15
+  confidence_threshold: 0.50
+  margin_threshold: 0.10
+  smoothing_window: 5
+  majority_min_votes: 3
+  cooldown_frames: 12
   pause_speak_sec: 1.5
   frame_skip: 1               # 1 = process every frame; 2 = process every 2nd frame
+  retrain_arch: "compact_cnn_bigru"
+  min_samples_per_class: 30
+  min_samples_hard_limit: 3
 
 tts:
   enabled: true

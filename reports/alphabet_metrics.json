@@ -1,0 +1,13 @@
+{
+  "model_path": "C:\\Users\\vansh gupta\\OneDrive\\Desktop\\Mini Project\\artifacts\\models\\silentspeak_alphabet.onnx",
+  "num_classes": 26,
+  "val_samples": 2877,
+  "note_on_split": "train_alphabet.py uses only train/ and val/ splits; val was also used for best-checkpoint selection.",
+  "pil_train_preproc_val_accuracy": 0.9997,
+  "pil_train_preproc_val_balanced_accuracy": 0.9997,
+  "pil_train_preproc_val_macro_f1": 0.9997,
+  "live_cv2_preproc_val_accuracy": 0.9997,
+  "live_cv2_preproc_val_balanced_accuracy": 0.9997,
+  "live_cv2_preproc_val_macro_f1": 0.9997,
+  "pil_vs_live_prediction_agreement": 1.0
+}

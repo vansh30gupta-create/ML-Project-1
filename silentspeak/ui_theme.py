@@ -248,6 +248,22 @@ def build_stylesheet(tokens: ThemeTokens, text_scale: int | str = 100) -> str:
         background-color: {tokens.surface_elevated};
         border: 2px solid {tokens.focus_ring};
     }}
+    QFrame#SignCard[activeMatch="true"] {{
+        background-color: {tokens.surface_elevated};
+        border: 2px solid {tokens.primary};
+    }}
+    QFrame#LiveSignTile {{
+        background-color: {tokens.surface_elevated};
+        border: 1px solid {tokens.border};
+        border-radius: 10px;
+    }}
+    QFrame#LiveSignTile:hover {{
+        border: 1px solid {tokens.focus_ring};
+    }}
+    QFrame#LiveSignTile[activeMatch="true"] {{
+        background-color: {tokens.surface_interactive};
+        border: 2px solid {tokens.primary};
+    }}
     QFrame#SignMediaBox {{
         background-color: {tokens.surface_elevated};
         border: {card_border};
