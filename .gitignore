@@ -31,3 +31,7 @@ dist/installer/
 *.spec
 !SilentSpeak.spec
 packaging/redist/
+
+# Ignore presentation documents, but keep the logo used to generate the app icon.
+presentation/*
+!presentation/SilentSpeak Sign Language Logo.png
