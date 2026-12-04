@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SilentSpeak Web — Real-Time ISL Recognition & Bilingual Speech</title>
+    <style>
+      :root {
+        --bg: #0b1120;
+        --panel: #111827;
+        --panel2: #1e293b;
+        --border: #334155;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #3b82f6;
+        --accent-hover: #2563eb;
+        --teal: #14b8a6;
+        --green: #22c55e;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      header {
+        background: #0f172a;
+        border-bottom: 1px solid var(--border);
+        padding: 14px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand { font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+      .pill {
+        background: rgba(34, 197, 94, 0.15);
+        color: #86efac;
+        border: 1px solid rgba(34, 197, 94, 0.35);
+        border-radius: 999px;
+        padding: 3px 11px;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+      nav { display: flex; gap: 8px; }
+      button.tab-btn {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 16px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.tab-btn.active { background: var(--accent); border-color: var(--accent); }
+      main { max-width: 1220px; margin: 0 auto; padding: 22px 18px 48px; }
+      .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+      @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+      }
+      .cam-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4/3;
+        background: #020617;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: none; }
+      .cam-placeholder { text-align: center; color: var(--muted); padding: 20px; }
+      .controls-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+      select, input[type="search"] {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 0.92rem;
+      }
+      .btn {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:hover { background: var(--accent-hover); }
+      .btn-secondary { background: var(--panel2); border: 1px solid var(--border); }
+      .btn-secondary:hover { background: #293548; }
+      .output-box {
+        margin-top: 14px;
+        background: #0f172a;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .phrase { font-size: 1.3rem; font-weight: 700; color: #93c5fd; margin: 6px 0; min-height: 2rem; }
+      .meta { font-size: 0.85rem; color: var(--muted); }
+      .chip-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; max-height: 260px; overflow-y: auto; }
+      .sign-chip {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 0.83rem;
+        cursor: pointer;
+      }
+      .sign-chip:hover { border-color: var(--teal); color: #5eead4; }
+      .dir-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+      .dir-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 14px; }
+      .sign-card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .sign-card img { width: 100%; height: 155px; object-fit: cover; background: #020617; }
+      .sign-card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+      .sign-title { font-weight: 700; font-size: 1rem; display: flex; justify-content: space-between; }
+      .badge { font-size: 0.72rem; background: var(--panel2); padding: 2px 8px; border-radius: 6px; color: #cbd5e1; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span id="appTitle">SilentSpeak Web</span>
+        <span class="pill" id="healthBadge">Loading ONNX model...</span>
+      </div>
+      <nav>
+        <button class="tab-btn active" onclick="switchTab('live', this)">Live Translator</button>
+        <button class="tab-btn" onclick="switchTab('directory', this)">Sign Directory (62)</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="tab-live" class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0">Browser Webcam + ONNX Server Inference</h3>
+          <div class="cam-wrap">
+            <video id="webcam" autoplay playsinline muted></video>
+            <div class="cam-placeholder" id="camStatus">
+              Click <b>Start Camera</b> to run MediaPipe landmarks in your browser and classify with Vercel ONNX API,
+              or test any sign on the right without a camera.
+            </div>
+          </div>
+          <div class="controls-row">
+            <button class="btn" id="camBtn" onclick="toggleCamera()">Start Camera</button>
+            <select id="langSelect" onchange="retranslate()">
+              <option value="en">English (en)</option>
+              <option value="hi">Hindi (hi)</option>
+            </select>
+            <select id="domainSelect" onchange="retranslate()">
+              <option value="General">General</option>
+              <option value="Hospital">Hospital</option>
+              <option value="Bank">Bank</option>
+            </select>
+            <button class="btn btn-secondary" onclick="speakPhrase()">Speak</button>
+            <button class="btn btn-secondary" onclick="clearTokens()">Clear</button>
+          </div>
+          <div class="output-box">
+            <div class="meta" id="tokenTrail">Signs: —</div>
+            <div class="phrase" id="captionOutput">Select a sign or enable camera to translate</div>
+            <div class="meta" id="inferMeta">Model: silentspeak_v2.onnx (36 dynamic words · 454-dim kinematic engine)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0">Bilingual Phrase & Context Tester</h3>
+          <p class="meta">
+            Click 1 or 2 signs below to compose domain-aware English or Hindi phrases via <code>POST /api/translate</code>
+            and hear spoken output via your browser's speech engine.
+          </p>
+          <div class="chip-grid" id="quickSignChips"></div>
+          <div class="output-box" style="margin-top:16px">
+            <div style="font-weight:700; margin-bottom:6px">Model Summary (Untouched Session-Disjoint Test)</div>
+            <div class="meta">
+              • Dynamic Words (36 classes): <b>90.07%</b> mirrored accuracy · <b>0.30 ms</b> CPU ONNX<br>
+              • Static A–Z Letters (26 classes): <b>99.97%</b> validation accuracy<br>
+              • Zero raw video stored — only 153-dim landmark coordinates processed
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-directory" class="hidden">
+        <div class="card">
+          <div class="dir-toolbar">
+            <input type="search" id="dirSearch" placeholder="Search 62 signs or instructions..." oninput="renderDirectory()" style="flex:1; min-width:220px;" />
+            <select id="dirCat" onchange="renderDirectory()"></select>
+          </div>
+          <div class="dir-grid" id="dirGrid"></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      let allEntries = [];
+      let tokens = [];
+      let currentPhrase = "";
+      let stream = null;
+      let mpHandLandmarker = null;
+      let mpPoseLandmarker = null;
+      let frameBuffer = [];
+      let camLoopId = null;
+      let lastInferMs = 0;
+
+      function switchTab(tab, btn) {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-live").classList.toggle("hidden", tab !== "live");
+        document.getElementById("tab-directory").classList.toggle("hidden", tab !== "directory");
+      }
+
+      async function boot() {
+        const hRes = await fetch("/api/health");
+        const health = await hRes.json();
+        document.getElementById("appTitle").textContent = health.app_name || "SilentSpeak Web";
+        document.getElementById("domainSelect").value = health.default_domain || "General";
+        document.getElementById("langSelect").value = health.default_language || "en";
+        document.getElementById("healthBadge").textContent =
+          health.model_loaded ? `ONNX Ready · ${health.num_classes} Words + ${health.total_directory_signs} Directory` : "Model Error";
+
+        const sRes = await fetch("/api/signs");
+        const sData = await sRes.json();
+        allEntries = sData.entries || [];
+
+        const catSel = document.getElementById("dirCat");
+        catSel.innerHTML = (sData.categories || ["All"]).map(c => `<option value="${c}">${c}</option>`).join("");
+
+        const chips = document.getElementById("quickSignChips");
+        chips.innerHTML = allEntries
+          .filter(e => e.model_type === "dynamic")
+          .map(e => `<button class="sign-chip" onclick='pickSign(${JSON.stringify(e.word)})'>${e.word}</button>`)
+          .join("");
+
+        renderDirectory();
+      }
+
+      async function pickSign(word) {
+        if (!tokens.length || tokens[tokens.length - 1] !== word) {
+          tokens.push(word);
+          if (tokens.length > 6) tokens = tokens.slice(-6);
+        }
+        await retranslate(true);
+      }
+
+      async function retranslate(autoSpeak = false) {
+        document.getElementById("tokenTrail").textContent = "Signs: " + (tokens.length ? tokens.join(" -> ") : "—");
+        if (!tokens.length) return;
+        const domain = document.getElementById("domainSelect").value;
+        const language = document.getElementById("langSelect").value;
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tokens, domain, language }),
+        });
+        const data = await res.json();
+        currentPhrase = data.phrase || "";
+        document.getElementById("captionOutput").textContent = currentPhrase;
+        if (autoSpeak) speakPhrase();
+      }
+
+      function clearTokens() {
+        tokens = [];
+        currentPhrase = "";
+        document.getElementById("tokenTrail").textContent = "Signs: —";
+        document.getElementById("captionOutput").textContent = "Select a sign or enable camera to translate";
+      }
+
+      function speakPhrase() {
+        if (!currentPhrase || !("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(currentPhrase);
+        u.lang = document.getElementById("langSelect").value === "hi" ? "hi-IN" : "en-US";
+        window.speechSynthesis.speak(u);
+      }
+
+      function renderDirectory() {
+        const q = (document.getElementById("dirSearch").value || "").toLowerCase();
+        const cat = document.getElementById("dirCat").value || "All";
+        const filtered = allEntries.filter(e => {
+          const matchCat = cat === "All" || e.category === cat;
+          const matchQ = !q || e.word.toLowerCase().includes(q) || (e.instruction || "").toLowerCase().includes(q);
+          return matchCat && matchQ;
+        });
+        const grid = document.getElementById("dirGrid");
+        grid.innerHTML = filtered.map(e => `
+          <div class="sign-card">
+            <img src="/${e.media}" alt="${e.display_name}" loading="lazy" />
+            <div class="sign-card-body">
+              <div class="sign-title">
+                <span>${e.display_name}</span>
+                <span class="badge">${e.category}</span>
+              </div>
+              <div class="meta">${e.instruction || ""}</div>
+              <button class="btn btn-secondary" style="margin-top:auto" onclick='speakItem(${JSON.stringify(e)})'>Hear Phrase</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function speakItem(entry) {
+        const lang = document.getElementById("langSelect").value;
+        const text = lang === "hi" ? (entry.phrase_hi || entry.display_name) : (entry.phrase_en || entry.display_name);
+        currentPhrase = text;
+        document.getElementById("captionOutput").textContent = text;
+        speakPhrase();
+      }
+
+      async function toggleCamera() {
+        const video = document.getElementById("webcam");
+        const status = document.getElementById("camStatus");
+        const btn = document.getElementById("camBtn");
+        if (stream) {
+          if (camLoopId) cancelAnimationFrame(camLoopId);
+          stream.getTracks().forEach(t => t.stop());
+          stream = null;
+          video.style.display = "none";
+          status.style.display = "block";
+          btn.textContent = "Start Camera";
+          return;
+        }
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+          video.srcObject = stream;
+          video.style.display = "block";
+          status.style.display = "none";
+          btn.textContent = "Stop Camera";
+          await initBrowserMediaPipe();
+          frameBuffer = [];
+          pumpCamera(video);
+        } catch (err) {
+          status.textContent = "Camera unavailable: " + err.message;
+        }
+      }
+
+      async function initBrowserMediaPipe() {
+        if (mpHandLandmarker && mpPoseLandmarker) return;
+        const visionMod = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+        const fileset = await visionMod.FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        mpHandLandmarker = await visionMod.HandLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
+          runningMode: "VIDEO",
+          numHands: 2,
+        });
+        mpPoseLandmarker = await visionMod.PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task" },
+          runningMode: "VIDEO",
+        });
+      }
+
+      async function pumpCamera(video) {
+        if (!stream) return;
+        const now = performance.now();
+        if (video.readyState >= 2 && mpHandLandmarker && mpPoseLandmarker && now - lastInferMs >= 66) {
+          lastInferMs = now;
+          const poseRes = mpPoseLandmarker.detectForVideo(video, now);
+          const handRes = mpHandLandmarker.detectForVideo(video, now);
+          const vec = new Array(153).fill(0);
+          const poseIdx = [0, 11, 12, 13, 14, 15, 16, 23, 24];
+          if (poseRes.landmarks && poseRes.landmarks[0]) {
+            poseIdx.forEach((pi, outIdx) => {
+              const pt = poseRes.landmarks[0][pi];
+              if (pt) { vec[outIdx * 3] = pt.x; vec[outIdx * 3 + 1] = pt.y; vec[outIdx * 3 + 2] = pt.z || 0; }
+            });
+          }
+          if (handRes.landmarks && handRes.handednesses) {
+            handRes.landmarks.forEach((lms, i) => {
+              const side = (handRes.handednesses[i]?.[0]?.categoryName || "").toLowerCase();
+              const offset = side === "left" ? 27 : 90;
+              lms.forEach((pt, k) => {
+                if (k < 21) { vec[offset + k * 3] = pt.x; vec[offset + k * 3 + 1] = pt.y; vec[offset + k * 3 + 2] = pt.z || 0; }
+              });
+            });
+          }
+          frameBuffer.push(vec);
+          if (frameBuffer.length > 30) frameBuffer.shift();
+          if (frameBuffer.length === 30) {
+            const r = await fetch("/api/predict", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                sequence: frameBuffer,
+                domain: document.getElementById("domainSelect").value,
+                language: document.getElementById("langSelect").value,
+              }),
+            });
+            const pred = await r.json();
+            document.getElementById("inferMeta").textContent =
+              `Live: ${pred.label} (${(pred.confidence * 100).toFixed(1)}%) · ${pred.latency_ms} ms` +
+              (pred.gated_idle ? " [idle]" : "");
+            if (pred.confident && pred.phrase && pred.phrase !== currentPhrase) {
+              currentPhrase = pred.phrase;
+              document.getElementById("captionOutput").textContent = currentPhrase;
+              speakPhrase();
+            }
+          }
+        }
+        camLoopId = requestAnimationFrame(() => pumpCamera(video));
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1828 @@
+{
+  "version": "2.0",
+  "categories": [
+    "All",
+    "Greetings",
+    "Bank",
+    "Hospital",
+    "Court",
+    "Places & Daily",
+    "A-Z"
+  ],
+  "excluded_untrained_classes": [
+    "Bye",
+    "handsUp"
+  ],
+  "summary": {
+    "total_supported_classes": 62,
+    "dynamic_word_classes": 36,
+    "video_backed_dynamic_classes": 36,
+    "static_alphabet_classes": 26
+  },
+  "entries": [
+    {
+      "id": "word:00:Alright",
+      "word": "Alright",
+      "class_name": "Alright",
+      "display_name": "Alright",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 0,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_00_alright.gif",
+      "thumbnail": "media/word_00_alright_strip.png",
+      "instruction": "Raise both fists with thumbs pointing straight up in front of chest, then lower.",
+      "related": [
+        "How are you",
+        "Thank you",
+        "Pleased"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Alright/SESSION_0000__MVI_0040.npy",
+      "source_video": "50. Alright/MVI_0040.MOV",
+      "hand_frames_in_preview": {
+        "left": 27,
+        "right": 27
+      }
+    },
+    {
+      "id": "word:01:Bank",
+      "word": "Bank",
+      "class_name": "Bank",
+      "display_name": "Bank",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 1,
+      "category": "Bank",
+      "situations": [
+        "Bank",
+        "General"
+      ],
+      "media": "media/word_01_bank.gif",
+      "thumbnail": "media/word_01_bank_strip.png",
+      "instruction": "Hold left flat palm horizontal at chest height, place right flat palm across it, then release.",
+      "related": [
+        "Office",
+        "India",
+        "Location",
+        "Thank you"
+      ],
+      "sample_count": 22,
+      "source_sample": "data/raw/Bank/SESSION_0066__MVI_3337.npy",
+      "source_video": "35. Bank/MVI_3337.MOV",
+      "hand_frames_in_preview": {
+        "left": 22,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:02:City",
+      "word": "City",
+      "class_name": "City",
+      "display_name": "City",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 2,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_02_city.gif",
+      "thumbnail": "media/word_02_city_strip.png",
+      "instruction": "Touch fingertips near right cheek, bring both curved hands together before face, then open outward.",
+      "related": [
+        "India",
+        "Street or Road",
+        "House",
+        "Location"
+      ],
+      "sample_count": 20,
+      "source_sample": "data/raw/City/SESSION_0065__MVI_3266.npy",
+      "source_video": "18. City/MVI_3266.MOV",
+      "hand_frames_in_preview": {
+        "left": 26,
+        "right": 25
+      }
+    },
+    {
+      "id": "word:03:Court",
+      "word": "Court",
+      "class_name": "Court",
+      "display_name": "Court",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 3,
+      "category": "Court",
+      "situations": [
+        "Court",
+        "General"
+      ],
+      "media": "media/word_03_court.gif",
+      "thumbnail": "media/word_03_court_strip.png",
+      "instruction": "Raise both thumbs-up fists briefly at chest, then bring right fist/index downward toward front.",
+      "related": [
+        "Office",
+        "Location",
+        "Hello",
+        "Thank you"
+      ],
+      "sample_count": 23,
+      "source_sample": "data/raw/Court/SESSION_0069__MVI_3454.npy",
+      "source_video": "23. Court/MVI_3454.MOV",
+      "hand_frames_in_preview": {
+        "left": 27,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:04:Good Morning",
+      "word": "Good Morning",
+      "class_name": "Good Morning",
+      "display_name": "Good Morning",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 4,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_04_good_morning.gif",
+      "thumbnail": "media/word_04_good_morning_strip.png",
+      "instruction": "Pinch right fingertips near right temple, open fingers outward in a spread palm, then lower.",
+      "related": [
+        "Hello",
+        "Good afternoon",
+        "Good evening"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Good Morning/SESSION_0000__MVI_0044.npy",
+      "source_video": "51. Good Morning/MVI_0044.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 27
+      }
+    },
+    {
+      "id": "word:05:Good afternoon",
+      "word": "Good afternoon",
+      "class_name": "Good afternoon",
+      "display_name": "Good Afternoon",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 5,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_05_good_afternoon.gif",
+      "thumbnail": "media/word_05_good_afternoon_strip.png",
+      "instruction": "Raise right open hand beside head, tap fingertips near right temple/cheek, then open and lower.",
+      "related": [
+        "Good Morning",
+        "Good evening",
+        "Hello"
+      ],
+      "sample_count": 22,
+      "source_sample": "data/raw/Good afternoon/SESSION_0000__MVI_0047.npy",
+      "source_video": "52. Good afternoon/MVI_0047.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 29
+      }
+    },
+    {
+      "id": "word:06:Good evening",
+      "word": "Good evening",
+      "class_name": "Good evening",
+      "display_name": "Good Evening",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 6,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank"
+      ],
+      "media": "media/word_06_good_evening.gif",
+      "thumbnail": "media/word_06_good_evening_strip.png",
+      "instruction": "Touch right hand gently to center chest, then raise right hand with open fingers beside chest.",
+      "related": [
+        "Good afternoon",
+        "Good night",
+        "Hello"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Good evening/SESSION_0001__MVI_0054.npy",
+      "source_video": "53. Good evening/MVI_0054.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:07:Good night",
+      "word": "Good night",
+      "class_name": "Good night",
+      "display_name": "Good Night",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 7,
+      "category": "Greetings",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_07_good_night.gif",
+      "thumbnail": "media/word_07_good_night_strip.png",
+      "instruction": "Raise right open hand near temple/forehead, sweep downward while closing fingertips gently.",
+      "related": [
+        "Good evening",
+        "Thank you"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Good night/SESSION_0199__MVI_9983.npy",
+      "source_video": "54. Good night/MVI_9983.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 25
+      }
+    },
+    {
+      "id": "word:08:Ground",
+      "word": "Ground",
+      "class_name": "Ground",
+      "display_name": "Ground",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 8,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_08_ground.gif",
+      "thumbnail": "media/word_08_ground_strip.png",
+      "instruction": "Spread both open hands outward at upper chest, then bring both flat palms together downward at waist.",
+      "related": [
+        "Park",
+        "Street or Road",
+        "Location"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Ground/SESSION_0066__MVI_3331.npy",
+      "source_video": "34. Ground/MVI_3331.MOV",
+      "hand_frames_in_preview": {
+        "left": 23,
+        "right": 25
+      }
+    },
+    {
+      "id": "word:09:Hello",
+      "word": "Hello",
+      "class_name": "Hello",
+      "display_name": "Hello",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 9,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_09_hello.gif",
+      "thumbnail": "media/word_09_hello_strip.png",
+      "instruction": "Touch right flat hand lightly to forehead/temple, then wave right open palm outward to the side.",
+      "related": [
+        "Good Morning",
+        "How are you",
+        "Pleased",
+        "Thank you"
+      ],
+      "sample_count": 60,
+      "source_sample": "data/raw/Hello/SESSION_0000__MVI_0030.npy",
+      "source_video": "48. Hello/MVI_0030.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:10:Hospital",
+      "word": "Hospital",
+      "class_name": "Hospital",
+      "display_name": "Hospital",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 10,
+      "category": "Hospital",
+      "situations": [
+        "Hospital",
+        "General"
+      ],
+      "media": "media/word_10_hospital.gif",
+      "thumbnail": "media/word_10_hospital_strip.png",
+      "instruction": "Touch right hand across to upper left arm, then raise both flat open palms beside head/shoulders.",
+      "related": [
+        "Hello",
+        "Alright",
+        "Thank you",
+        "Office"
+      ],
+      "sample_count": 20,
+      "source_sample": "data/raw/Hospital/SESSION_0069__MVI_3481.npy",
+      "source_video": "30. Hospital/MVI_3481.MOV",
+      "hand_frames_in_preview": {
+        "left": 22,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:11:House",
+      "word": "House",
+      "class_name": "House",
+      "display_name": "House",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 11,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank"
+      ],
+      "media": "media/word_11_house.gif",
+      "thumbnail": "media/word_11_house_strip.png",
+      "instruction": "Touch fingertips of both flat hands overhead like a pitched roof, then sweep palms straight down.",
+      "related": [
+        "City",
+        "Location",
+        "Street or Road"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/House/SESSION_0065__MVI_3270.npy",
+      "source_video": "19. House/MVI_3270.MOV",
+      "hand_frames_in_preview": {
+        "left": 23,
+        "right": 25
+      }
+    },
+    {
+      "id": "word:12:How are you",
+      "word": "How are you",
+      "class_name": "How are you",
+      "display_name": "How are You",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 12,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank"
+      ],
+      "media": "media/word_12_how_are_you.gif",
+      "thumbnail": "media/word_12_how_are_you_strip.png",
+      "instruction": "Tap chest lightly with both flat hands, then sweep both open spread palms outward facing forward.",
+      "related": [
+        "Hello",
+        "Alright",
+        "Good Morning",
+        "Pleased"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/How are you/SESSION_0199__MVI_9962.npy",
+      "source_video": "49. How are you/MVI_9962.MOV",
+      "hand_frames_in_preview": {
+        "left": 26,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:13:I",
+      "word": "I",
+      "class_name": "I",
+      "display_name": "I (Pronoun)",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 13,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_13_i.gif",
+      "thumbnail": "media/word_13_i_strip.png",
+      "instruction": "Touch center of chest cleanly with right index finger/hand.",
+      "related": [
+        "you",
+        "we",
+        "they"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/I/SESSION_0198__MVI_9919.npy",
+      "source_video": "40. I/MVI_9919.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:14:India",
+      "word": "India",
+      "class_name": "India",
+      "display_name": "India",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 14,
+      "category": "Court",
+      "situations": [
+        "Court",
+        "Bank",
+        "General"
+      ],
+      "media": "media/word_14_india.gif",
+      "thumbnail": "media/word_14_india_strip.png",
+      "instruction": "Tap closed right fist/knuckle lightly at center of forehead above eyebrows, then lower.",
+      "related": [
+        "City",
+        "Court",
+        "Bank",
+        "Location"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/India/SESSION_0066__MVI_3329.npy",
+      "source_video": "33. India/MVI_3329.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:15:Library",
+      "word": "Library",
+      "class_name": "Library",
+      "display_name": "Library",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 15,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_15_library.gif",
+      "thumbnail": "media/word_15_library_strip.png",
+      "instruction": "Tap right fingers near mouth/chin, touch both palms together at chest, then arch right hand outward.",
+      "related": [
+        "School",
+        "University",
+        "Office"
+      ],
+      "sample_count": 20,
+      "source_sample": "data/raw/Library/SESSION_0069__MVI_3477.npy",
+      "source_video": "29. Library/MVI_3477.MOV",
+      "hand_frames_in_preview": {
+        "left": 24,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:16:Location",
+      "word": "Location",
+      "class_name": "Location",
+      "display_name": "Location",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 16,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_16_location.gif",
+      "thumbnail": "media/word_16_location_strip.png",
+      "instruction": "Hold left flat palm horizontal facing up while circling/pinching right fingers directly above it.",
+      "related": [
+        "Street or Road",
+        "Train Station",
+        "Hospital",
+        "Bank"
+      ],
+      "sample_count": 22,
+      "source_sample": "data/raw/Location/SESSION_0070__MVI_3507.npy",
+      "source_video": "36. Location/MVI_3507.MOV",
+      "hand_frames_in_preview": {
+        "left": 25,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:17:Market",
+      "word": "Market",
+      "class_name": "Market",
+      "display_name": "Market",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 17,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Bank"
+      ],
+      "media": "media/word_17_market.gif",
+      "thumbnail": "media/word_17_market_strip.png",
+      "instruction": "Hold both open spread hands in front of waist/chest and alternate pulsing them outward together.",
+      "related": [
+        "Store or Shop",
+        "Bank",
+        "Street or Road"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Market/SESSION_0066__MVI_3324.npy",
+      "source_video": "32. Market/MVI_3324.MOV",
+      "hand_frames_in_preview": {
+        "left": 26,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:18:Office",
+      "word": "Office",
+      "class_name": "Office",
+      "display_name": "Office",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 18,
+      "category": "Bank",
+      "situations": [
+        "Bank",
+        "Hospital",
+        "Court",
+        "General"
+      ],
+      "media": "media/word_18_office.gif",
+      "thumbnail": "media/word_18_office_strip.png",
+      "instruction": "Hold right hand beside shoulder in an 'O' handshape (thumb touching index tip, three fingers upright), pulse slightly, then lower.",
+      "related": [
+        "Bank",
+        "Court",
+        "Hospital",
+        "School"
+      ],
+      "sample_count": 20,
+      "source_sample": "data/raw/Office/SESSION_0073__MVI_3675.npy",
+      "source_video": "25. Office/MVI_3675.MOV",
+      "hand_frames_in_preview": {
+        "left": 29,
+        "right": 28
+      }
+    },
+    {
+      "id": "word:19:Park",
+      "word": "Park",
+      "class_name": "Park",
+      "display_name": "Park",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 19,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_19_park.gif",
+      "thumbnail": "media/word_19_park_strip.png",
+      "instruction": "Bring both hands together at chest, then raise right hand with two extended fingers before lowering.",
+      "related": [
+        "Ground",
+        "Street or Road",
+        "Temple"
+      ],
+      "sample_count": 22,
+      "source_sample": "data/raw/Park/SESSION_0069__MVI_3468.npy",
+      "source_video": "27. Park/MVI_3468.MOV",
+      "hand_frames_in_preview": {
+        "left": 20,
+        "right": 23
+      }
+    },
+    {
+      "id": "word:20:Pleased",
+      "word": "Pleased",
+      "class_name": "Pleased",
+      "display_name": "Pleased",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 20,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank"
+      ],
+      "media": "media/word_20_pleased.gif",
+      "thumbnail": "media/word_20_pleased_strip.png",
+      "instruction": "Place right flat palm on center chest and sweep smoothly upward toward chin, then lower.",
+      "related": [
+        "Hello",
+        "Thank you",
+        "How are you"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Pleased/SESSION_0000__MVI_0010.npy",
+      "source_video": "56. Pleased/MVI_0010.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:21:Restaurant",
+      "word": "Restaurant",
+      "class_name": "Restaurant",
+      "display_name": "Restaurant",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 21,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_21_restaurant.gif",
+      "thumbnail": "media/word_21_restaurant_strip.png",
+      "instruction": "Touch right fingertips lightly near mouth/chin, then extend open hand forward at chest height.",
+      "related": [
+        "Store or Shop",
+        "Market",
+        "City"
+      ],
+      "sample_count": 20,
+      "source_sample": "data/raw/Restaurant/SESSION_0069__MVI_3450.npy",
+      "source_video": "22. Restaurant/MVI_3450.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 23
+      }
+    },
+    {
+      "id": "word:22:School",
+      "word": "School",
+      "class_name": "School",
+      "display_name": "School",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 22,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_22_school.gif",
+      "thumbnail": "media/word_22_school_strip.png",
+      "instruction": "Bring both flat palms together vertically in prayer pose in front of chest/chin, then lower.",
+      "related": [
+        "University",
+        "Library",
+        "Office"
+      ],
+      "sample_count": 20,
+      "source_sample": "data/raw/School/SESSION_0065__MVI_3291.npy",
+      "source_video": "24. School/MVI_3291.MOV",
+      "hand_frames_in_preview": {
+        "left": 24,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:23:Store or Shop",
+      "word": "Store or Shop",
+      "class_name": "Store or Shop",
+      "display_name": "Store or Shop",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 23,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Bank"
+      ],
+      "media": "media/word_23_store_or_shop.gif",
+      "thumbnail": "media/word_23_store_or_shop_strip.png",
+      "instruction": "Hold both flat palms horizontal facing downward at chest width and extend slightly forward.",
+      "related": [
+        "Market",
+        "Bank",
+        "Restaurant"
+      ],
+      "sample_count": 22,
+      "source_sample": "data/raw/Store or Shop/SESSION_0069__MVI_3472.npy",
+      "source_video": "28. Store or Shop/MVI_3472.MOV",
+      "hand_frames_in_preview": {
+        "left": 26,
+        "right": 23
+      }
+    },
+    {
+      "id": "word:24:Street or Road",
+      "word": "Street or Road",
+      "class_name": "Street or Road",
+      "display_name": "Street or Road",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 24,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_24_street_or_road.gif",
+      "thumbnail": "media/word_24_street_or_road_strip.png",
+      "instruction": "Move both parallel flat palms forward and slightly downward together from mid-chest.",
+      "related": [
+        "Location",
+        "Train Station",
+        "City"
+      ],
+      "sample_count": 20,
+      "source_sample": "data/raw/Street or Road/SESSION_0068__MVI_3443.npy",
+      "source_video": "20. Street or Road/MVI_3443.MOV",
+      "hand_frames_in_preview": {
+        "left": 27,
+        "right": 28
+      }
+    },
+    {
+      "id": "word:25:Temple",
+      "word": "Temple",
+      "class_name": "Temple",
+      "display_name": "Temple",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 25,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_25_temple.gif",
+      "thumbnail": "media/word_25_temple_strip.png",
+      "instruction": "Bring both palms together briefly in prayer at chest, then arch both curved hands outward.",
+      "related": [
+        "Hello",
+        "Thank you",
+        "Park"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Temple/SESSION_0068__MVI_3404.npy",
+      "source_video": "31. Temple/MVI_3404.MOV",
+      "hand_frames_in_preview": {
+        "left": 22,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:26:Thank you",
+      "word": "Thank you",
+      "class_name": "Thank you",
+      "display_name": "Thank You",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 26,
+      "category": "Greetings",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_26_thank_you.gif",
+      "thumbnail": "media/word_26_thank_you_strip.png",
+      "instruction": "Touch fingertips lightly near chin/mouth, then extend both flat palms smoothly outward-forward.",
+      "related": [
+        "Hello",
+        "Pleased",
+        "Alright"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/Thank you/SESSION_0001__MVI_0060_.npy",
+      "source_video": "55. Thank you/MVI_0060_.MOV",
+      "hand_frames_in_preview": {
+        "left": 25,
+        "right": 27
+      }
+    },
+    {
+      "id": "word:27:Train Station",
+      "word": "Train Station",
+      "class_name": "Train Station",
+      "display_name": "Train Station",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 27,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_27_train_station.gif",
+      "thumbnail": "media/word_27_train_station_strip.png",
+      "instruction": "Tap right fingers lightly near mouth/chin, then sweep right arched hand in a high overhead arc.",
+      "related": [
+        "Street or Road",
+        "Location",
+        "City"
+      ],
+      "sample_count": 22,
+      "source_sample": "data/raw/Train Station/SESSION_0065__MVI_3277.npy",
+      "source_video": "21. Train Station/MVI_3277.MOV",
+      "hand_frames_in_preview": {
+        "left": 27,
+        "right": 22
+      }
+    },
+    {
+      "id": "word:28:University",
+      "word": "University",
+      "class_name": "University",
+      "display_name": "University",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 28,
+      "category": "Places & Daily",
+      "situations": [
+        "General"
+      ],
+      "media": "media/word_28_university.gif",
+      "thumbnail": "media/word_28_university_strip.png",
+      "instruction": "Hold right hand at shoulder height with two upright fingers (U/V shape), pulse lightly, then lower.",
+      "related": [
+        "School",
+        "Library",
+        "Office"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/University/SESSION_0065__MVI_3298.npy",
+      "source_video": "26. University/MVI_3298.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:29:he",
+      "word": "he",
+      "class_name": "he",
+      "display_name": "He",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 29,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_29_he.gif",
+      "thumbnail": "media/word_29_he_strip.png",
+      "instruction": "Tap right hand lightly near temple/brow, then sweep open right palm outward to the right side.",
+      "related": [
+        "she",
+        "they",
+        "I"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/he/SESSION_0198__MVI_9928.npy",
+      "source_video": "42. he/MVI_9928.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:30:it",
+      "word": "it",
+      "class_name": "it",
+      "display_name": "It",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 30,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_30_it.gif",
+      "thumbnail": "media/word_30_it_strip.png",
+      "instruction": "Extend right open flat palm cleanly outward horizontally to the right side at chest/waist height.",
+      "related": [
+        "I",
+        "you",
+        "Location"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/it/SESSION_0198__MVI_9937.npy",
+      "source_video": "44. it/MVI_9937.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 28
+      }
+    },
+    {
+      "id": "word:31:she",
+      "word": "she",
+      "class_name": "she",
+      "display_name": "She",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 31,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_31_she.gif",
+      "thumbnail": "media/word_31_she_strip.png",
+      "instruction": "Brush right fingertip lightly near nose/cheek, raise near temple, then open palm outward to the right.",
+      "related": [
+        "he",
+        "they",
+        "you"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/she/SESSION_0198__MVI_9935.npy",
+      "source_video": "43. she/MVI_9935.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:32:they",
+      "word": "they",
+      "class_name": "they",
+      "display_name": "They",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 32,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_32_they.gif",
+      "thumbnail": "media/word_32_they_strip.png",
+      "instruction": "Sweep right arm widely outward to the right side in a clear horizontal arc.",
+      "related": [
+        "we",
+        "he",
+        "she"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/they/SESSION_0199__MVI_9952.npy",
+      "source_video": "47. they/MVI_9952.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 28
+      }
+    },
+    {
+      "id": "word:33:we",
+      "word": "we",
+      "class_name": "we",
+      "display_name": "We",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 33,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_33_we.gif",
+      "thumbnail": "media/word_33_we_strip.png",
+      "instruction": "Bring both hands together interlocking/touching at center chest, hold briefly, then lower.",
+      "related": [
+        "I",
+        "you (plural)",
+        "they"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/we/SESSION_0000__MVI_0019.npy",
+      "source_video": "45. we/MVI_0019.MOV",
+      "hand_frames_in_preview": {
+        "left": 26,
+        "right": 26
+      }
+    },
+    {
+      "id": "word:34:you",
+      "word": "you",
+      "class_name": "you",
+      "display_name": "You",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 34,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_34_you.gif",
+      "thumbnail": "media/word_34_you_strip.png",
+      "instruction": "Point right index finger straight forward toward the viewer at chest height.",
+      "related": [
+        "I",
+        "you (plural)",
+        "we"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/you/SESSION_0198__MVI_9926.npy",
+      "source_video": "41. you/MVI_9926.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 24
+      }
+    },
+    {
+      "id": "word:35:you (plural)",
+      "word": "you (plural)",
+      "class_name": "you (plural)",
+      "display_name": "You (Plural)",
+      "model_type": "dynamic",
+      "model_name": "silentspeak_v2.onnx",
+      "class_index": 35,
+      "category": "Places & Daily",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/word_35_you_plural.gif",
+      "thumbnail": "media/word_35_you_plural_strip.png",
+      "instruction": "Raise right index finger at upper chest/shoulder and point cleanly forward toward listeners.",
+      "related": [
+        "you",
+        "we",
+        "they"
+      ],
+      "sample_count": 21,
+      "source_sample": "data/raw/you (plural)/SESSION_0000__MVI_0022.npy",
+      "source_video": "46. you (plural)/MVI_0022.MOV",
+      "hand_frames_in_preview": {
+        "left": 30,
+        "right": 25
+      }
+    },
+    {
+      "id": "alpha:00:A",
+      "word": "A",
+      "class_name": "A",
+      "display_name": "Letter A",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 0,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_00_a.png",
+      "thumbnail": "media/alpha_00_a.png",
+      "instruction": "Close four fingers into a relaxed fist with thumb resting upright on the side.",
+      "related": [
+        "B",
+        "C",
+        "S"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/A/495.jpg"
+    },
+    {
+      "id": "alpha:01:B",
+      "word": "B",
+      "class_name": "B",
+      "display_name": "Letter B",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 1,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_01_b.png",
+      "thumbnail": "media/alpha_01_b.png",
+      "instruction": "Hold four fingers straight together upward and fold thumb across palm.",
+      "related": [
+        "A",
+        "C",
+        "D"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/B/495.jpg"
+    },
+    {
+      "id": "alpha:02:C",
+      "word": "C",
+      "class_name": "C",
+      "display_name": "Letter C",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 2,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_02_c.png",
+      "thumbnail": "media/alpha_02_c.png",
+      "instruction": "Curve fingers and thumb smoothly into a clear C shape facing sideways.",
+      "related": [
+        "B",
+        "D",
+        "O"
+      ],
+      "sample_count": 551,
+      "train_samples": 440,
+      "val_samples": 111,
+      "source_sample": "ISL_handcrop/val/C/495.jpg"
+    },
+    {
+      "id": "alpha:03:D",
+      "word": "D",
+      "class_name": "D",
+      "display_name": "Letter D",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 3,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_03_d.png",
+      "thumbnail": "media/alpha_03_d.png",
+      "instruction": "Raise index finger straight up while touching thumb to remaining fingertips.",
+      "related": [
+        "C",
+        "E",
+        "I"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/D/495.jpg"
+    },
+    {
+      "id": "alpha:04:E",
+      "word": "E",
+      "class_name": "E",
+      "display_name": "Letter E",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 4,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_04_e.png",
+      "thumbnail": "media/alpha_04_e.png",
+      "instruction": "Curl all fingertips downward slightly above tucked thumb.",
+      "related": [
+        "D",
+        "F",
+        "A"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/E/495.jpg"
+    },
+    {
+      "id": "alpha:05:F",
+      "word": "F",
+      "class_name": "F",
+      "display_name": "Letter F",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 5,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_05_f.png",
+      "thumbnail": "media/alpha_05_f.png",
+      "instruction": "Pinch thumb and index fingertips together while extending remaining three fingers.",
+      "related": [
+        "E",
+        "G",
+        "W"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/F/495.jpg"
+    },
+    {
+      "id": "alpha:06:G",
+      "word": "G",
+      "class_name": "G",
+      "display_name": "Letter G",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 6,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_06_g.png",
+      "thumbnail": "media/alpha_06_g.png",
+      "instruction": "Point index finger horizontally beside parallel thumb with other fingers curled.",
+      "related": [
+        "F",
+        "H",
+        "Q"
+      ],
+      "sample_count": 551,
+      "train_samples": 440,
+      "val_samples": 111,
+      "source_sample": "ISL_handcrop/val/G/495.jpg"
+    },
+    {
+      "id": "alpha:07:H",
+      "word": "H",
+      "class_name": "H",
+      "display_name": "Letter H",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 7,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_07_h.png",
+      "thumbnail": "media/alpha_07_h.png",
+      "instruction": "Extend index and middle fingers horizontally together pointing sideways.",
+      "related": [
+        "G",
+        "I",
+        "U"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/H/495.jpg"
+    },
+    {
+      "id": "alpha:08:I",
+      "word": "I",
+      "class_name": "I",
+      "display_name": "Letter I",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 8,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_08_i.png",
+      "thumbnail": "media/alpha_08_i.png",
+      "instruction": "Raise little finger straight upward from a closed fist.",
+      "related": [
+        "H",
+        "J",
+        "Y"
+      ],
+      "sample_count": 551,
+      "train_samples": 440,
+      "val_samples": 111,
+      "source_sample": "ISL_handcrop/val/I/495.jpg"
+    },
+    {
+      "id": "alpha:09:J",
+      "word": "J",
+      "class_name": "J",
+      "display_name": "Letter J",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 9,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_09_j.png",
+      "thumbnail": "media/alpha_09_j.png",
+      "instruction": "Trace a smooth J curve in the air using your raised little finger.",
+      "related": [
+        "I",
+        "K",
+        "Z"
+      ],
+      "sample_count": 546,
+      "train_samples": 436,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/J/491.jpg"
+    },
+    {
+      "id": "alpha:10:K",
+      "word": "K",
+      "class_name": "K",
+      "display_name": "Letter K",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 10,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_10_k.png",
+      "thumbnail": "media/alpha_10_k.png",
+      "instruction": "Raise index and middle fingers in a V with thumb tucked between their bases.",
+      "related": [
+        "J",
+        "L",
+        "V"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/K/495.jpg"
+    },
+    {
+      "id": "alpha:11:L",
+      "word": "L",
+      "class_name": "L",
+      "display_name": "Letter L",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 11,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_11_l.png",
+      "thumbnail": "media/alpha_11_l.png",
+      "instruction": "Extend index finger up and thumb straight out at 90 degrees like an L.",
+      "related": [
+        "K",
+        "M",
+        "G"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/L/495.jpg"
+    },
+    {
+      "id": "alpha:12:M",
+      "word": "M",
+      "class_name": "M",
+      "display_name": "Letter M",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 12,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_12_m.png",
+      "thumbnail": "media/alpha_12_m.png",
+      "instruction": "Fold first three fingers gently forward over tucked thumb.",
+      "related": [
+        "L",
+        "N",
+        "W"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/M/495.jpg"
+    },
+    {
+      "id": "alpha:13:N",
+      "word": "N",
+      "class_name": "N",
+      "display_name": "Letter N",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 13,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_13_n.png",
+      "thumbnail": "media/alpha_13_n.png",
+      "instruction": "Fold index and middle fingers smoothly over tucked thumb.",
+      "related": [
+        "M",
+        "O",
+        "U"
+      ],
+      "sample_count": 558,
+      "train_samples": 446,
+      "val_samples": 112,
+      "source_sample": "ISL_handcrop/val/N/502.jpg"
+    },
+    {
+      "id": "alpha:14:O",
+      "word": "O",
+      "class_name": "O",
+      "display_name": "Letter O",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 14,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_14_o.png",
+      "thumbnail": "media/alpha_14_o.png",
+      "instruction": "Bring all fingertips together to meet the thumb tip in a clean circle.",
+      "related": [
+        "C",
+        "N",
+        "P"
+      ],
+      "sample_count": 561,
+      "train_samples": 448,
+      "val_samples": 113,
+      "source_sample": "ISL_handcrop/val/O/504.jpg"
+    },
+    {
+      "id": "alpha:15:P",
+      "word": "P",
+      "class_name": "P",
+      "display_name": "Letter P",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 15,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_15_p.png",
+      "thumbnail": "media/alpha_15_p.png",
+      "instruction": "Tilt K handshape downward with middle finger pointing toward the floor.",
+      "related": [
+        "K",
+        "O",
+        "Q"
+      ],
+      "sample_count": 553,
+      "train_samples": 442,
+      "val_samples": 111,
+      "source_sample": "ISL_handcrop/val/P/497.jpg"
+    },
+    {
+      "id": "alpha:16:Q",
+      "word": "Q",
+      "class_name": "Q",
+      "display_name": "Letter Q",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 16,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_16_q.png",
+      "thumbnail": "media/alpha_16_q.png",
+      "instruction": "Tilt thumb and index finger downward cleanly like an upside-down G.",
+      "related": [
+        "G",
+        "P",
+        "R"
+      ],
+      "sample_count": 551,
+      "train_samples": 440,
+      "val_samples": 111,
+      "source_sample": "ISL_handcrop/val/Q/495.jpg"
+    },
+    {
+      "id": "alpha:17:R",
+      "word": "R",
+      "class_name": "R",
+      "display_name": "Letter R",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 17,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_17_r.png",
+      "thumbnail": "media/alpha_17_r.png",
+      "instruction": "Cross index and middle fingers upright together with other fingers closed.",
+      "related": [
+        "Q",
+        "S",
+        "U"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/R/495.jpg"
+    },
+    {
+      "id": "alpha:18:S",
+      "word": "S",
+      "class_name": "S",
+      "display_name": "Letter S",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 18,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_18_s.png",
+      "thumbnail": "media/alpha_18_s.png",
+      "instruction": "Close fingers into a steady fist with thumb wrapped across the front.",
+      "related": [
+        "A",
+        "R",
+        "T"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/S/495.jpg"
+    },
+    {
+      "id": "alpha:19:T",
+      "word": "T",
+      "class_name": "T",
+      "display_name": "Letter T",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 19,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_19_t.png",
+      "thumbnail": "media/alpha_19_t.png",
+      "instruction": "Tuck thumb gently between index and middle fingers in a closed fist.",
+      "related": [
+        "S",
+        "U",
+        "M"
+      ],
+      "sample_count": 552,
+      "train_samples": 441,
+      "val_samples": 111,
+      "source_sample": "ISL_handcrop/val/T/496.jpg"
+    },
+    {
+      "id": "alpha:20:U",
+      "word": "U",
+      "class_name": "U",
+      "display_name": "Letter U",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 20,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_20_u.png",
+      "thumbnail": "media/alpha_20_u.png",
+      "instruction": "Raise index and middle fingers pressed tightly together pointing straight up.",
+      "related": [
+        "H",
+        "V",
+        "R"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/U/495.jpg"
+    },
+    {
+      "id": "alpha:21:V",
+      "word": "V",
+      "class_name": "V",
+      "display_name": "Letter V",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 21,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_21_v.png",
+      "thumbnail": "media/alpha_21_v.png",
+      "instruction": "Raise index and middle fingers spread apart in a clear V shape.",
+      "related": [
+        "U",
+        "W",
+        "K"
+      ],
+      "sample_count": 553,
+      "train_samples": 442,
+      "val_samples": 111,
+      "source_sample": "ISL_handcrop/val/V/497.jpg"
+    },
+    {
+      "id": "alpha:22:W",
+      "word": "W",
+      "class_name": "W",
+      "display_name": "Letter W",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 22,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_22_w.png",
+      "thumbnail": "media/alpha_22_w.png",
+      "instruction": "Raise three fingers spread clearly upward with thumb holding little finger.",
+      "related": [
+        "V",
+        "F",
+        "X"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/W/495.jpg"
+    },
+    {
+      "id": "alpha:23:X",
+      "word": "X",
+      "class_name": "X",
+      "display_name": "Letter X",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 23,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_23_x.png",
+      "thumbnail": "media/alpha_23_x.png",
+      "instruction": "Bend raised index finger into a clear hook while closing remaining fingers.",
+      "related": [
+        "W",
+        "Y",
+        "R"
+      ],
+      "sample_count": 550,
+      "train_samples": 440,
+      "val_samples": 110,
+      "source_sample": "ISL_handcrop/val/X/495.jpg"
+    },
+    {
+      "id": "alpha:24:Y",
+      "word": "Y",
+      "class_name": "Y",
+      "display_name": "Letter Y",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 24,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_24_y.png",
+      "thumbnail": "media/alpha_24_y.png",
+      "instruction": "Extend thumb and little finger outward while folding three middle fingers.",
+      "related": [
+        "I",
+        "X",
+        "Z"
+      ],
+      "sample_count": 559,
+      "train_samples": 447,
+      "val_samples": 112,
+      "source_sample": "ISL_handcrop/val/Y/503.jpg"
+    },
+    {
+      "id": "alpha:25:Z",
+      "word": "Z",
+      "class_name": "Z",
+      "display_name": "Letter Z",
+      "model_type": "static",
+      "model_name": "silentspeak_alphabet.onnx",
+      "class_index": 25,
+      "category": "A-Z",
+      "situations": [
+        "General",
+        "Hospital",
+        "Bank",
+        "Court"
+      ],
+      "media": "media/alpha_25_z.png",
+      "thumbnail": "media/alpha_25_z.png",
+      "instruction": "Use raised index finger to draw a crisp Z stroke in front of you.",
+      "related": [
+        "J",
+        "Y",
+        "A"
+      ],
+      "sample_count": 561,
+      "train_samples": 448,
+      "val_samples": 113,
+      "source_sample": "ISL_handcrop/val/Z/504.jpg"
+    }
+  ]
+}
