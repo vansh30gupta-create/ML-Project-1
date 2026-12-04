@@ -18,11 +18,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from silentspeak.paths import user_data_dir
+
 
 def get_admin_auth_path() -> Path:
     """Return local salted Admin PIN hash file path inside %APPDATA%/SilentSpeak."""
-    base = Path(os.environ.get("APPDATA", str(Path.home())))
-    return base / "SilentSpeak" / "admin_auth.json"
+    return user_data_dir() / "admin_auth.json"
 
 
 def _pbkdf2_hash(pin: str, salt_hex: str) -> str:

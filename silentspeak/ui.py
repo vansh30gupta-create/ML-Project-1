@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import psutil
 from PyQt6.QtCore import QEvent, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QImage, QPixmap
+from PyQt6.QtGui import QIcon, QImage, QPixmap
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from silentspeak.__version__ import __version__
 from silentspeak.admin_auth import ChangePinDialog, verify_admin_pin
 from silentspeak.alphabet import AlphabetClassifier, FingerspellingBuilder, crop_hand_roi
 from silentspeak.capture import WebcamCapture
@@ -54,6 +55,12 @@ from silentspeak.lip_reader import (
     fuse_multimodal_confidence,
 )
 from silentspeak.model import ONNXGestureClassifier
+from silentspeak.paths import (
+    custom_manifest_path,
+    custom_vocabulary_path,
+    is_frozen,
+    resource_path,
+)
 from silentspeak.postprocess import TemporalSmoother
 from silentspeak.prebuilt_gestures import PrebuiltGestureClassifier
 from silentspeak.sentence_builder import SentenceBuilder
@@ -111,6 +118,7 @@ class InferenceWorker(QThread):
     letter_emitted = pyqtSignal(str, float)
     prebuilt_emitted = pyqtSignal(str, float, str)
     camera_error = pyqtSignal(str)
+    model_error = pyqtSignal(str)
     sample_recorded = pyqtSignal(str, int, str, int)
     record_progress = pyqtSignal(int, int)
     record_status = pyqtSignal(str)
@@ -247,14 +255,16 @@ class InferenceWorker(QThread):
 
     def _load_models(self, force_reload: bool = False) -> None:
         mp_model = (
-            self.cfg.resolve(self.cfg.paths.artifacts_dir)
+            self.cfg.resolve_read(self.cfg.paths.artifacts_dir)
             / "mediapipe_models"
             / "holistic_landmarker.task"
         )
+        if not mp_model.is_file():
+            raise FileNotFoundError(f"Required MediaPipe Holistic model not found: {mp_model}")
         if force_reload and self.extractor is not None:
             self.extractor.close()
             self.extractor = None
-        if self.extractor is None and mp_model.exists():
+        if self.extractor is None:
             self.extractor = HolisticExtractor(
                 model_path=mp_model,
                 min_detection_confidence=self.cfg.landmarks.min_detection_confidence,
@@ -262,29 +272,49 @@ class InferenceWorker(QThread):
                 use_video_mode=True,
             )
 
-        onnx_path = self.cfg.resolve(self.cfg.inference.model_path)
-        classes_path = self.cfg.resolve(self.cfg.inference.classes_path)
-        if (force_reload or self.classifier is None) and onnx_path.exists() and classes_path.exists():
+        onnx_path = self.cfg.resolve_read(self.cfg.inference.model_path)
+        classes_path = self.cfg.resolve_read(self.cfg.inference.classes_path)
+        if not onnx_path.is_file():
+            raise FileNotFoundError(
+                f"Configured word recognition model not found: {onnx_path}"
+            )
+        if not classes_path.is_file():
+            raise FileNotFoundError(
+                f"Configured word classes file not found: {classes_path}"
+            )
+        if force_reload or self.classifier is None:
             self.classifier = ONNXGestureClassifier(onnx_path, classes_path)
 
-        alpha_onnx = self.cfg.resolve(self.cfg.inference.alphabet_model_path)
-        alpha_cls = self.cfg.resolve(self.cfg.inference.alphabet_classes_path)
-        if (force_reload or self.alpha_clf is None) and alpha_onnx.exists() and alpha_cls.exists():
+        alpha_onnx = self.cfg.resolve_read(self.cfg.inference.alphabet_model_path)
+        alpha_cls = self.cfg.resolve_read(self.cfg.inference.alphabet_classes_path)
+        if not alpha_onnx.is_file() or not alpha_cls.is_file():
+            raise FileNotFoundError(
+                f"Configured alphabet model/classes missing: {alpha_onnx}, {alpha_cls}"
+            )
+        if force_reload or self.alpha_clf is None:
             self.alpha_clf = AlphabetClassifier(alpha_onnx, alpha_cls)
 
-        prebuilt_path = self.cfg.resolve(self.cfg.inference.prebuilt_gesture_model_path)
+        prebuilt_path = self.cfg.resolve_read(self.cfg.inference.prebuilt_gesture_model_path)
+        if not prebuilt_path.is_file():
+            raise FileNotFoundError(
+                f"Configured MediaPipe GestureRecognizer model not found: {prebuilt_path}"
+            )
         if force_reload and self.prebuilt_clf is not None:
             self.prebuilt_clf.close()
             self.prebuilt_clf = None
-        if self.prebuilt_clf is None and prebuilt_path.exists():
+        if self.prebuilt_clf is None:
             self.prebuilt_clf = PrebuiltGestureClassifier(prebuilt_path)
 
-        lip_onnx = self.cfg.resolve(self.cfg.inference.lip_model_path)
-        lip_cls = self.cfg.resolve(self.cfg.inference.lip_classes_path)
+        lip_onnx = self.cfg.resolve_read(self.cfg.inference.lip_model_path)
+        lip_cls = self.cfg.resolve_read(self.cfg.inference.lip_classes_path)
+        if not lip_onnx.is_file() or not lip_cls.is_file():
+            raise FileNotFoundError(
+                f"Configured lip-cue model/classes missing: {lip_onnx}, {lip_cls}"
+            )
         if force_reload or self.lip_tracker is None:
             self.lip_tracker = LipActivityTracker(
-                lip_onnx_path=lip_onnx if lip_onnx.exists() else None,
-                lip_classes_path=lip_cls if lip_cls.exists() else None,
+                lip_onnx_path=lip_onnx,
+                lip_classes_path=lip_cls,
             )
 
     def _warmup_models(self) -> None:
@@ -336,7 +366,7 @@ class InferenceWorker(QThread):
                 self.capture.close()
                 return
 
-        if self.extractor is None or self.lip_tracker is None:
+        if self.extractor is None or self.classifier is None or self.lip_tracker is None:
             try:
                 self._load_models()
                 self._warmup_models()
@@ -344,7 +374,9 @@ class InferenceWorker(QThread):
                 logger.exception("Model initialization failed")
                 traceback.print_exc()
                 self.capture.close()
-                self.camera_error.emit(f"Model initialization error: {exc}")
+                self.model_error.emit(
+                    f"Could not load the configured recognition models:\n\n{exc}"
+                )
                 return
 
         self.capture.reset_watchdog()
@@ -573,14 +605,18 @@ class InferenceWorker(QThread):
         try:
             self._load_models()
             self._warmup_models()
-        except Exception:
+        except Exception as exc:
             logger.exception("Background model preload failed")
+            self.model_error.emit(
+                f"Could not load the configured recognition models:\n\n{exc}"
+            )
 
-        db = SilentSpeakDB(self.cfg.resolve(self.cfg.paths.database_path))
+        db = SilentSpeakDB(self.cfg.resolve_writable(self.cfg.paths.database_path))
         collector = GestureSampleCollector(
-            raw_data_dir=self.cfg.resolve(self.cfg.paths.raw_data_dir),
-            vocabulary_path=self.cfg.resolve(self.cfg.paths.vocabulary_path),
+            raw_data_dir=self.cfg.resolve_writable(self.cfg.paths.raw_data_dir),
+            vocabulary_path=self.cfg.resolve_read(self.cfg.paths.vocabulary_path),
             db=db,
+            custom_vocabulary_path=(custom_vocabulary_path() if is_frozen() else None),
         )
 
         try:
@@ -671,6 +707,33 @@ class BackgroundTaskWorker(QThread):
             self.finished_signal.emit(False, str(exc))
 
 
+def _validate_required_models(cfg: SilentSpeakConfig) -> None:
+    """Fail fast with a clear error if any configured inference model is missing."""
+    required = [
+        ("word recognition model", cfg.resolve_read(cfg.inference.model_path)),
+        ("word classes file", cfg.resolve_read(cfg.inference.classes_path)),
+        ("alphabet model", cfg.resolve_read(cfg.inference.alphabet_model_path)),
+        ("alphabet classes file", cfg.resolve_read(cfg.inference.alphabet_classes_path)),
+        ("lip-cue model", cfg.resolve_read(cfg.inference.lip_model_path)),
+        ("lip-cue classes file", cfg.resolve_read(cfg.inference.lip_classes_path)),
+        (
+            "MediaPipe Holistic model",
+            cfg.resolve_read(cfg.paths.artifacts_dir)
+            / "mediapipe_models"
+            / "holistic_landmarker.task",
+        ),
+        (
+            "MediaPipe GestureRecognizer model",
+            cfg.resolve_read(cfg.inference.prebuilt_gesture_model_path),
+        ),
+    ]
+    missing = [f"{label}: {path}" for label, path in required if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "Required recognition model files are missing:\n  " + "\n  ".join(missing)
+        )
+
+
 class SilentSpeakWindow(QMainWindow):
     """Main desktop application window for SilentSpeak."""
 
@@ -678,18 +741,23 @@ class SilentSpeakWindow(QMainWindow):
         super().__init__()
         self.cfg = cfg or load_config()
         self.cfg.ensure_dirs()
+        _validate_required_models(self.cfg)
 
         self.setWindowTitle(
-            f"{self.cfg.app.name} v{self.cfg.app.version} — Offline Sign Language Translator"
+            f"{self.cfg.app.name} v{__version__} — Offline Sign Language Translator"
         )
+        ico_path = resource_path("silentspeak/assets/app.ico")
+        if ico_path.is_file():
+            self.setWindowIcon(QIcon(str(ico_path)))
         self.setMinimumSize(1120, 680)
         self.resize(1280, 780)
 
-        self.db = SilentSpeakDB(self.cfg.resolve(self.cfg.paths.database_path))
+        self.db = SilentSpeakDB(self.cfg.resolve_writable(self.cfg.paths.database_path))
         self.sentence_builder = SentenceBuilder(
-            vocabulary_path=self.cfg.resolve(self.cfg.paths.vocabulary_path),
+            vocabulary_path=self.cfg.resolve_read(self.cfg.paths.vocabulary_path),
             domain=self.cfg.app.default_domain,
             language=self.cfg.app.default_language,
+            custom_vocabulary_path=(custom_vocabulary_path() if is_frozen() else None),
         )
         self.tts = OfflineTTS(
             enabled=self.cfg.tts.enabled,
@@ -795,6 +863,7 @@ class SilentSpeakWindow(QMainWindow):
         self._worker.letter_emitted.connect(self._on_letter_emitted)
         self._worker.prebuilt_emitted.connect(self._on_prebuilt_emitted)
         self._worker.camera_error.connect(self._on_camera_error)
+        self._worker.model_error.connect(self._on_model_error)
         self._worker.sample_recorded.connect(self._on_sample_recorded)
         self._worker.record_progress.connect(self._on_record_progress)
         self._worker.record_status.connect(self.rec_status_lbl.setText)
@@ -849,7 +918,7 @@ class SilentSpeakWindow(QMainWindow):
         page = SettingsPage(
             settings=self._user_settings,
             app_name=self.cfg.app.name,
-            app_version=self.cfg.app.version,
+            app_version=__version__,
             cached_cameras=self._cached_cameras,
             cached_voices=self._cached_voices,
         )
@@ -876,9 +945,10 @@ class SilentSpeakWindow(QMainWindow):
         self.setCentralWidget(self.tabs)
 
         self.directory_tab = SignDirectoryPage(
-            manifest_path=self.cfg.root_dir / "data" / "sign_directory" / "manifest.json",
-            vocab_path=self.cfg.resolve(self.cfg.paths.vocabulary_path),
+            manifest_path=self.cfg.resolve_read("data/sign_directory/manifest.json"),
+            vocab_path=self.cfg.resolve_read(self.cfg.paths.vocabulary_path),
             speak_callback=self._speak_directory_word,
+            custom_manifest_path=(custom_manifest_path() if is_frozen() else None),
         )
         self.live_tab = self._build_live_tab()
         self.directory_tab.set_current_situation(self.domain_combo.currentText())
@@ -1581,12 +1651,23 @@ class SilentSpeakWindow(QMainWindow):
         )
         self.attach_dir_btn.clicked.connect(self._attach_last_clip_to_directory)
 
-        self.retrain_btn = QPushButton("↻  Retrain && Hot-Reload Model")
+        self.retrain_btn = QPushButton(
+            "↻  Retrain (Developer Source Only)"
+            if is_frozen()
+            else "↻  Retrain && Hot-Reload Model"
+        )
         self.retrain_btn.setMinimumHeight(44)
         self.retrain_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.retrain_btn.setToolTip(
-            "Prepare dataset, retrain TCN ONNX model, and hot-reload into live recognition"
-        )
+        if is_frozen():
+            self.retrain_btn.setEnabled(False)
+            self.retrain_btn.setToolTip(
+                "In-app retraining requires running from source with Python and PyTorch. "
+                "Recorded .npy samples are saved safely in your user data folder."
+            )
+        else:
+            self.retrain_btn.setToolTip(
+                "Prepare dataset, retrain TCN ONNX model, and hot-reload into live recognition"
+            )
         self.retrain_btn.clicked.connect(self._trigger_retrain)
 
         rec_actions_grid.addWidget(self.rec_btn, 0, 0)
@@ -2374,6 +2455,11 @@ class SilentSpeakWindow(QMainWindow):
         self.camera_surface.set_error_state(msg)
         QMessageBox.warning(self, "Camera Alert", msg)
 
+    def _on_model_error(self, msg: str) -> None:
+        self._stop_camera()
+        self.camera_surface.set_error_state(msg)
+        QMessageBox.critical(self, "Model Load Error", msg)
+
     def _on_lock_icon_clicked(self) -> None:
         if self._admin_unlocked:
             self.tabs.setCurrentWidget(self.admin_tab)
@@ -2484,7 +2570,7 @@ class SilentSpeakWindow(QMainWindow):
         if not label:
             self.rec_count_lbl.setText(f"0 / {target} samples")
             return
-        class_dir = self.cfg.resolve(self.cfg.paths.raw_data_dir) / label
+        class_dir = self.cfg.resolve_writable(self.cfg.paths.raw_data_dir) / label
         existing = len(list(class_dir.glob("*.npy"))) if class_dir.is_dir() else 0
         self.rec_count_lbl.setText(f"{existing} saved (Burst: {target})")
 
@@ -2605,7 +2691,7 @@ class SilentSpeakWindow(QMainWindow):
         if not target_clip:
             label = self.rec_label_edit.text().strip()
             if label:
-                class_dir = self.cfg.resolve(self.cfg.paths.raw_data_dir) / label
+                class_dir = self.cfg.resolve_writable(self.cfg.paths.raw_data_dir) / label
                 if class_dir.is_dir():
                     samples = sorted(
                         class_dir.glob("*.npy"),
@@ -2637,8 +2723,9 @@ class SilentSpeakWindow(QMainWindow):
             )
 
     def _set_training_busy(self, busy: bool) -> None:
-        for btn in (self.retrain_btn, self.rec_btn, self.rec_one_btn, self.attach_dir_btn):
+        for btn in (self.rec_btn, self.rec_one_btn, self.attach_dir_btn):
             btn.setEnabled(not busy)
+        self.retrain_btn.setEnabled((not busy) and (not is_frozen()))
 
     def _run_bg_task(self, commands: list[list[str]], ok_msg: str, status_lbl: QLabel) -> None:
         if self._bg_worker is not None and self._bg_worker.isRunning():
@@ -2665,6 +2752,15 @@ class SilentSpeakWindow(QMainWindow):
             QMessageBox.warning(self, "Background Task Error", msg)
 
     def _trigger_retrain(self) -> None:
+        if is_frozen():
+            QMessageBox.information(
+                self,
+                "Retrain Unavailable in Packaged App",
+                "In-app model retraining requires running SilentSpeak from source with "
+                "Python and PyTorch.\n\nYour recorded .npy samples are saved in your user "
+                "data folder and can be trained from source anytime.",
+            )
+            return
         py = sys.executable
         cmds = [
             [

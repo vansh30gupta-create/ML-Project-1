@@ -6,10 +6,9 @@ import json
 import time
 from pathlib import Path
 import numpy as np
+import pytest
 import yaml
 
-from scripts.prepare_dataset import augment_raw_sequence, prepare_dataset, resolve_stable_classes
-from scripts.train import run_training
 from silentspeak.collector import GestureSampleCollector
 from silentspeak.database import SilentSpeakDB
 from silentspeak.features import RAW_FEATURE_DIM, SEQ_LEN, normalize
@@ -38,6 +37,8 @@ def _synth_sign(rng: np.random.Generator, mode: int) -> np.ndarray:
 
 
 def test_stable_class_index_preservation(tmp_path: Path) -> None:
+    from scripts.prepare_dataset import resolve_stable_classes
+
     cls_file = tmp_path / "classes.json"
     cls_file.write_text(json.dumps(["Bank", "Hello", "School"]), encoding="utf-8")
     merged = resolve_stable_classes(cls_file, ["School", "Apple", "Bank", "Hello", "Bye"])
@@ -45,6 +46,7 @@ def test_stable_class_index_preservation(tmp_path: Path) -> None:
     assert merged[3:] == ["Apple", "Bye"]
 
 
+@pytest.mark.requires_torch
 def test_live_classifier_auto_reloads_and_smoother_handles_new_class_count(tmp_path: Path) -> None:
     onnx_path = tmp_path / "silentspeak_v2.onnx"
     classes_path = tmp_path / "classes.json"
@@ -77,9 +79,12 @@ def test_live_classifier_auto_reloads_and_smoother_handles_new_class_count(tmp_p
     assert (tmp_path / "silentspeak_v2.meta.json").is_file()
 
 
+@pytest.mark.requires_torch
 def test_dashboard_record_retrain_live_pipeline_end_to_end(
     tmp_path: Path, monkeypatch
 ) -> None:
+    from scripts.prepare_dataset import augment_raw_sequence, prepare_dataset
+    from scripts.train import run_training
     rng = np.random.default_rng(12)
     raw_dir = tmp_path / "data" / "raw"
     vocab_path = tmp_path / "data" / "vocabulary.json"

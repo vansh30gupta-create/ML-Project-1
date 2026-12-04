@@ -1,0 +1,91 @@
+SilentSpeak — Third-Party Software Notices
+===========================================
+
+SilentSpeak is licensed under the GNU General Public License v3.0 (see LICENSE).
+The following third-party components are included in the Windows distribution
+or used to build/bundle the runtime environment. Where specific redistribution
+terms or upstream license files were not verified locally, they are marked below.
+
+1. PyQt6 (6.12.1) & PyQt6-Qt6 (6.12.1) & PyQt6_sip (13.13.1)
+   - PyQt6 License: GNU General Public License v3.0 (GPL-3.0-only)
+   - Qt6 Libraries (PyQt6-Qt6): GNU Lesser General Public License v3 (LGPL-3.0)
+   - PyQt6_sip License: SIP / BSD-like license (see dist-info/licenses/LICENSE)
+   - Upstream: https://www.riverbankcomputing.com/software/pyqt/
+   - Qt Project: https://www.qt.io/licensing/
+
+2. OpenCV (opencv-python 5.1.0.95 / opencv-contrib-python 5.1.0.95) & FFmpeg DLL
+   - OpenCV License: Apache License 2.0 (opencv-python wrapper: MIT License)
+   - Upstream: https://github.com/opencv/opencv-python
+   - IMPORTANT FFmpeg Notice: opencv-python redistributes FFmpeg binaries
+     (opencv_videoio_ffmpeg510_64.dll) licensed under the GNU Lesser General
+     Public License v2.1 (LGPL-2.1).
+   - Reference: OpenCV Python LICENSE-3RD-PARTY.txt (bundled in site-packages/cv2)
+     and https://www.ffmpeg.org/legal.html
+
+3. Google MediaPipe (1.2.3) & Prebuilt Models (.task)
+   - License: Apache License 2.0
+   - Upstream: https://github.com/google/mediapipe
+   - Note: Prebuilt holistic_landmarker.task and gesture_recognizer.task model
+     assets were downloaded from Google MediaPipe storage and are subject to
+     MediaPipe / Google model terms (not independently audited beyond Apache-2.0
+     code metadata in mediapipe-1.2.3.dist-info).
+
+4. ONNX Runtime (1.32.0)
+   - License: MIT License
+   - Upstream: https://onnxruntime.ai | https://github.com/microsoft/onnxruntime
+
+5. NumPy (2.5.5)
+   - License: BSD-3-Clause (plus 0BSD, MIT, Zlib, CC0-1.0 for embedded components
+     as declared in numpy-2.5.5.dist-info)
+   - Upstream: https://numpy.org
+
+6. Matplotlib (3.11.2)
+   - License: Python Software Foundation / Matplotlib License Agreement (v1.3.0+)
+     (imported transitively by mediapipe.tasks.python.vision.drawing_utils)
+   - Upstream: https://matplotlib.org
+
+7. PyYAML (6.0.4)
+   - License: MIT License
+   - Upstream: https://pyyaml.org/
+
+8. psutil (7.2.2)
+   - License: BSD-3-Clause
+   - Upstream: https://github.com/giampaolo/psutil
+
+9. pyttsx3 (2.99)
+   - License: Mozilla Public License 2.0 (MPL-2.0)
+   - Upstream: https://github.com/nateshmbhat/pyttsx3
+
+10. Additional Bundled Python Runtime Packages
+    - Pillow (13.0.0): MIT-CMU License | https://python-pillow.org
+    - pywin32 (312): Python Software Foundation License | https://github.com/mhammond/pywin32
+    - comtypes (1.5.0): MIT License | https://github.com/enthought/comtypes
+    - sounddevice (0.5.6): MIT License | https://github.com/spatialaudio/python-sounddevice/
+      (includes PortAudio binary; full PortAudio license terms not independently verified)
+    - certifi (2026.11.20): MPL-2.0 | https://github.com/certifi/python-certifi
+
+11. Microsoft Visual C++ 2015-2022 Redistributable (x64) (v14.44.35211.0)
+    - Binary: vc_redist.x64.exe (Authenticode signed by Microsoft Corporation)
+    - License: Microsoft Software License Terms for Microsoft Visual Studio
+      Redistributable Files (https://visualstudio.microsoft.com/license-terms/)
+    - Note: Full Microsoft redistribution EULA text is proprietary and was not
+      extracted verbatim into this file; vc_redist.x64.exe is bundled unmodified
+      and invoked via its official installer when required on the target PC.
+
+12. Indic Tiny TTS: Hindi (ONNX model and runtime)
+    - Model: © Sulabh Katiyar, “Indic Tiny TTS: Hindi”
+      (https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi),
+      licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+      Includes female and male Hindi voices. Model files are redistributed
+      unmodified; local packaging and integration are the changes made here.
+    - Training data: Hindi subset of AI4Bharat Rasa, CC BY 4.0
+      (https://huggingface.co/datasets/ai4bharat/Rasa), with attribution and
+      citation details in the upstream model README.
+    - Vocos vocoder weights: charactr/vocos-mel-24khz, MIT; trained on LibriTTS,
+      CC BY 4.0. Upstream license and revision are documented in
+      third_party/indic_tiny_tts/LICENSE.md.
+    - ONNX Runtime inference code: MIT, copyright © 2026 Sulabh Katiyar.
+      The bundled upstream source and its third-party code/data notices are
+      preserved in indic_tiny_tts/ and third_party/indic_tiny_tts/.
+    - Pinned upstream source revision:
+      https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi/tree/4545debb3b5fe77031226ed64ec10341c8619fce

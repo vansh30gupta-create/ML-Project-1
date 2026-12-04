@@ -1,0 +1,198 @@
+{
+ "format": "indic-tiny-tts-onnx/1",
+ "opset": 18,
+ "precision": "fp32",
+ "batch": 1,
+ "max_tokens": 2048,
+ "frame_multiple": 2,
+ "versions": {
+  "torch": "2.11.0",
+  "onnx": "1.23.2",
+  "onnxruntime": "1.31.0"
+ },
+ "exported_from": {
+  "model.safetensors": "0077a242ae154416d774ba644f42544b4e32741fb0e54210409b10ad81c12536",
+  "vocoder.safetensors": "5e000945cec76d71462266bac0f2886e9cd047e600b49c7182b0295621affa81"
+ },
+ "graphs": {
+  "text_encoder": {
+   "file": "onnx/text_encoder.onnx",
+   "sha256": "38df505ea822800d91a13bdc4a670f81ee964e9e0fe24a705590859fe7cfd08f",
+   "bytes": 17695838,
+   "inputs": [
+    {
+     "name": "tokens",
+     "dtype": "int64",
+     "shape": [
+      1,
+      "tokens"
+     ]
+    },
+    {
+     "name": "token_lengths",
+     "dtype": "int64",
+     "shape": [
+      1
+     ]
+    },
+    {
+     "name": "language",
+     "dtype": "int64",
+     "shape": [
+      1
+     ]
+    },
+    {
+     "name": "speaker",
+     "dtype": "int64",
+     "shape": [
+      1
+     ]
+    },
+    {
+     "name": "style",
+     "dtype": "int64",
+     "shape": [
+      1
+     ]
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mu_x",
+     "dtype": "float",
+     "shape": [
+      1,
+      100,
+      "tokens"
+     ]
+    },
+    {
+     "name": "logw",
+     "dtype": "float",
+     "shape": [
+      1,
+      1,
+      "tokens"
+     ]
+    },
+    {
+     "name": "cond",
+     "dtype": "float",
+     "shape": [
+      1,
+      112
+     ]
+    }
+   ],
+   "export_check_max_abs": [
+    4.291534423828125e-06,
+    4.291534423828125e-06
+   ]
+  },
+  "flow_decoder": {
+   "file": "onnx/flow_decoder.onnx",
+   "sha256": "923a0472ec4d4c05c43bfc8ea512f8f762cf447b9f6ce1f01043144e1f6d1252",
+   "bytes": 19169253,
+   "inputs": [
+    {
+     "name": "x",
+     "dtype": "float",
+     "shape": [
+      1,
+      100,
+      "2*half_frames"
+     ]
+    },
+    {
+     "name": "mask",
+     "dtype": "float",
+     "shape": [
+      1,
+      1,
+      "2*half_frames"
+     ]
+    },
+    {
+     "name": "mu",
+     "dtype": "float",
+     "shape": [
+      1,
+      100,
+      "2*half_frames"
+     ]
+    },
+    {
+     "name": "t",
+     "dtype": "float",
+     "shape": [
+      1
+     ]
+    },
+    {
+     "name": "cond",
+     "dtype": "float",
+     "shape": [
+      1,
+      112
+     ]
+    }
+   ],
+   "outputs": [
+    {
+     "name": "v",
+     "dtype": "float",
+     "shape": [
+      1,
+      100,
+      "2*half_frames"
+     ]
+    }
+   ],
+   "export_check_max_abs": [
+    7.510185241699219e-06,
+    6.198883056640625e-06
+   ]
+  },
+  "vocoder": {
+   "file": "onnx/vocoder.onnx",
+   "sha256": "44d36238a761750447038895ab194e2378f6f4ba2c2d089a4766fa52810ef353",
+   "bytes": 54150036,
+   "inputs": [
+    {
+     "name": "mel",
+     "dtype": "float",
+     "shape": [
+      1,
+      100,
+      "frames"
+     ]
+    }
+   ],
+   "outputs": [
+    {
+     "name": "real",
+     "dtype": "float",
+     "shape": [
+      1,
+      513,
+      "frames"
+     ]
+    },
+    {
+     "name": "imag",
+     "dtype": "float",
+     "shape": [
+      1,
+      513,
+      "frames"
+     ]
+    }
+   ],
+   "export_check_max_abs": [
+    4.800036549568176e-06,
+    3.725290298461914e-06
+   ]
+  }
+ }
+}

@@ -16,8 +16,12 @@ class SentenceBuilder:
         domain: str = "General",
         language: str = "en",
         max_tokens: int = 8,
+        custom_vocabulary_path: Optional[Path | str] = None,
     ) -> None:
         self.vocabulary_path = Path(vocabulary_path)
+        self.custom_vocabulary_path = (
+            Path(custom_vocabulary_path) if custom_vocabulary_path else None
+        )
         self.domain = domain if domain in self.SUPPORTED_DOMAINS else "General"
         self.language = language if language in ("en", "hi") else "en"
         self.max_tokens = max_tokens
@@ -29,12 +33,21 @@ class SentenceBuilder:
         self.load_vocabulary()
 
     def load_vocabulary(self) -> None:
-        if not self.vocabulary_path.exists():
-            return
-        with open(self.vocabulary_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        self._gestures = data.get("gestures", {})
-        self._compositions = data.get("compositions", {})
+        self._gestures = {}
+        self._compositions = {}
+        if self.vocabulary_path.exists():
+            with open(self.vocabulary_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self._gestures.update(data.get("gestures", {}))
+            self._compositions.update(data.get("compositions", {}))
+        if self.custom_vocabulary_path and self.custom_vocabulary_path.exists():
+            try:
+                with open(self.custom_vocabulary_path, "r", encoding="utf-8") as f:
+                    custom = json.load(f)
+                self._gestures.update(custom.get("gestures", {}))
+                self._compositions.update(custom.get("compositions", {}))
+            except Exception:
+                pass
 
     def set_domain(self, domain: str) -> None:
         if domain in self.SUPPORTED_DOMAINS:
@@ -111,9 +124,9 @@ class SentenceBuilder:
         domain: str = "General",
         hindi_phrase: Optional[str] = None,
     ) -> None:
-        """Add or update a custom gesture in memory and persist to vocabulary.json."""
+        """Add or update a custom gesture in memory and persist to custom/vocabulary JSON."""
         spoken = phrase or label
-        self._gestures[label] = {
+        entry = {
             "category": "Custom",
             "domains": [domain, "General"] if domain != "General" else ["General"],
             "phrases": {
@@ -127,12 +140,29 @@ class SentenceBuilder:
                 "Bank": hindi_phrase or spoken,
             },
         }
-        if self.vocabulary_path.exists():
-            with open(self.vocabulary_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
+        self._gestures[label] = entry
+
+        if self.custom_vocabulary_path is not None:
+            target_path = self.custom_vocabulary_path
+            if target_path.exists():
+                with open(target_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            else:
+                data = {"gestures": {}, "compositions": {}}
+            data.setdefault("gestures", {})[label] = entry
         else:
-            data = {"domains": list(self.SUPPORTED_DOMAINS), "gestures": {}, "compositions": {}}
-        data["gestures"] = self._gestures
-        self.vocabulary_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.vocabulary_path, "w", encoding="utf-8") as f:
+            target_path = self.vocabulary_path
+            if target_path.exists():
+                with open(target_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            else:
+                data = {
+                    "domains": list(self.SUPPORTED_DOMAINS),
+                    "gestures": {},
+                    "compositions": {},
+                }
+            data["gestures"] = self._gestures
+
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(target_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)

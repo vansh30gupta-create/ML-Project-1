@@ -1,6 +1,7 @@
 """Full-page accessible Settings view for SilentSpeak (Appearance, Voice, Mode, Camera, About)."""
 
-from typing import List, Optional, Tuple
+import json
+from typing import Dict, List, Optional, Tuple
 from PyQt6.QtCore import QEvent, Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
@@ -20,6 +21,9 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from silentspeak.__version__ import __version__
+from silentspeak.paths import resource_path
+from silentspeak.tts_voices import AUTO_VOICE_NAME, HINDI_MODEL_VOICE_NAMES
 from silentspeak.ui_settings import UserSettings
 
 # Plain-language mode labels mapped to existing backend InferenceWorker modes
@@ -43,8 +47,8 @@ def _enumerate_local_cameras() -> List[Tuple[str, int]]:
 
 
 def _enumerate_local_voices() -> List[str]:
-    """Safely list offline Windows OneCore & SAPI5 voices installed on this machine."""
-    voices = ["Auto (Match Active Language)"]
+    """List bundled offline voices and compatible Windows OneCore & SAPI5 voices."""
+    voices = [AUTO_VOICE_NAME, *HINDI_MODEL_VOICE_NAMES]
     try:
         import win32com.client
 
@@ -68,6 +72,23 @@ def _enumerate_local_voices() -> List[str]:
     except Exception:
         pass
     return voices
+
+
+def _load_model_info() -> Dict[str, object]:
+    """Load bundled model metadata cleanly without failing if missing."""
+    info_path = resource_path("artifacts/model_info.json")
+    try:
+        if info_path.is_file():
+            data = json.loads(info_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {
+        "model_version": "v2",
+        "architecture": "Compact CNN-BiGRU",
+        "classes_count": 36,
+    }
 
 
 class SettingsPage(QWidget):
@@ -102,7 +123,7 @@ class SettingsPage(QWidget):
         self,
         settings: UserSettings,
         app_name: str = "SilentSpeak",
-        app_version: str = "1.1.0",
+        app_version: str = __version__,
         parent: Optional[QWidget] = None,
         cached_cameras: Optional[List[Tuple[str, int]]] = None,
         cached_voices: Optional[List[str]] = None,
@@ -421,8 +442,17 @@ class SettingsPage(QWidget):
 
         about_col = QVBoxLayout()
         about_col.setSpacing(3)
+        model_info = _load_model_info()
+        model_ver = str(model_info.get("model_version", "v2"))
+        model_arch = str(model_info.get("architecture", "Compact CNN-BiGRU"))
+        model_cls = int(model_info.get("classes_count", 36))
         self._about_head = QLabel(f"About {self._app_name} v{self._app_version}")
         self._about_head.setObjectName("SectionTitle")
+        self._about_version_lbl = QLabel(
+            f"App {self._app_version} · Model {model_ver} ({model_arch}, {model_cls} classes)"
+        )
+        self._about_version_lbl.setObjectName("SecondaryText")
+        self._about_version_lbl.setWordWrap(True)
         self._about_body = QLabel(
             "100% offline, on-device sign language translation — zero network calls. "
             "Webcam frames stay in memory and are never uploaded or saved."
@@ -430,6 +460,7 @@ class SettingsPage(QWidget):
         self._about_body.setObjectName("SecondaryText")
         self._about_body.setWordWrap(True)
         about_col.addWidget(self._about_head)
+        about_col.addWidget(self._about_version_lbl)
         about_col.addWidget(self._about_body)
 
         self._bottom_btns_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
@@ -502,6 +533,7 @@ class SettingsPage(QWidget):
         )
         about_min_w = max(
             self._about_head.minimumSizeHint().width(),
+            self._about_version_lbl.minimumSizeHint().width(),
             self._about_body.minimumSizeHint().width(),
         )
         if btns_min_w > inner_w:

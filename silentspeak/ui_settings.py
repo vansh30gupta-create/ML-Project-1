@@ -1,23 +1,28 @@
 """Persistent user UI settings stored locally in %APPDATA%/SilentSpeak."""
 
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
+import shutil
+from typing import Any, Dict
 
 from silentspeak.config import SilentSpeakConfig
+from silentspeak.paths import user_data_dir
+
+SETTINGS_SCHEMA_VERSION = 1
 
 
 def get_user_settings_path() -> Path:
     """Return local user settings JSON path inside %APPDATA%/SilentSpeak."""
-    base = Path(os.environ.get("APPDATA", str(Path.home())))
-    return base / "SilentSpeak" / "settings.json"
+    return user_data_dir() / "settings.json"
 
 
 @dataclass
 class UserSettings:
     """User-editable preferences persisted offline between sessions."""
 
+    settings_version: int = SETTINGS_SCHEMA_VERSION
     text_scale_pct: int = 100
     theme: str = "Dark"
     tts_rate: int = 165
@@ -31,6 +36,7 @@ class UserSettings:
     @classmethod
     def from_config(cls, cfg: SilentSpeakConfig) -> "UserSettings":
         return cls(
+            settings_version=SETTINGS_SCHEMA_VERSION,
             text_scale_pct=100,
             theme="Dark",
             tts_rate=max(100, min(240, int(cfg.tts.rate))),
@@ -47,6 +53,7 @@ class UserSettings:
         )
 
     def clamp(self) -> "UserSettings":
+        self.settings_version = SETTINGS_SCHEMA_VERSION
         self.text_scale_pct = max(80, min(200, int(self.text_scale_pct)))
         if self.theme not in ("Dark", "Light", "System"):
             self.theme = "Dark"
@@ -60,11 +67,50 @@ class UserSettings:
         return self
 
 
+def _backup_corrupt_settings(path: Path) -> None:
+    """Preserve a corrupt settings.json beside itself before resetting to defaults."""
+    try:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        bak = path.with_name(f"{path.stem}.corrupt.{stamp}.bak")
+        if bak.exists():
+            bak = path.with_name(f"{path.stem}.corrupt.bak")
+        shutil.copy2(path, bak)
+    except Exception:
+        pass
+
+
+def _migrate_settings_dict(raw: Dict[str, Any], defaults: UserSettings) -> UserSettings:
+    """Migrate raw dict safely: ignore unknown keys, fill missing keys, sanitize types."""
+    merged = asdict(defaults)
+    _ = raw.get("settings_version", 0)  # Future v1->v2 transforms hook here
+
+    int_keys = {"text_scale_pct", "tts_rate", "tts_volume", "camera_index"}
+    bool_keys = {"mirror_camera", "onboarding_done"}
+    str_keys = {"theme", "tts_voice", "translation_mode"}
+
+    for key in list(merged.keys()):
+        if key == "settings_version" or key not in raw:
+            continue
+        val = raw[key]
+        try:
+            if key in int_keys and not isinstance(val, bool):
+                merged[key] = int(val)
+            elif key in bool_keys:
+                merged[key] = bool(val)
+            elif key in str_keys and isinstance(val, str):
+                merged[key] = val
+        except (TypeError, ValueError):
+            pass
+
+    merged["settings_version"] = SETTINGS_SCHEMA_VERSION
+    return UserSettings(**merged).clamp()
+
+
 def load_user_settings(
     cfg: SilentSpeakConfig,
     settings_path: Path | None = None,
 ) -> UserSettings:
-    """Load persisted settings from user folder, falling back safely to defaults."""
+    """Load persisted settings safely with schema migration and corrupt-file recovery."""
     defaults = UserSettings.from_config(cfg)
     path = settings_path or get_user_settings_path()
     if not path.exists():
@@ -72,13 +118,14 @@ def load_user_settings(
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
-            return defaults
-        merged = asdict(defaults)
-        for key in merged:
-            if key in raw:
-                merged[key] = raw[key]
-        return UserSettings(**merged).clamp()
+            raise ValueError("Settings root must be a JSON object")
+        return _migrate_settings_dict(raw, defaults)
     except Exception:
+        _backup_corrupt_settings(path)
+        try:
+            save_user_settings(defaults, path)
+        except Exception:
+            pass
         return defaults
 
 

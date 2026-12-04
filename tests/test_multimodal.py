@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
+import pytest
 
 from silentspeak.alphabet import (
     AlphabetClassifier,
@@ -17,10 +18,11 @@ from silentspeak.lip_reader import (
     fuse_multimodal_confidence,
 )
 from silentspeak.prebuilt_gestures import PREBUILT_PHRASE_MAP
-from scripts.train_alphabet import build_mobilenet_v3, export_alphabet_onnx
 
 
+@pytest.mark.requires_torch
 def test_alphabet_onnx_and_fingerspelling(tmp_path: Path) -> None:
+    from scripts.train_alphabet import build_mobilenet_v3, export_alphabet_onnx
     classes = ["A", "B", "C"]
     cls_path = tmp_path / "alpha.json"
     cls_path.write_text(json.dumps(classes), encoding="utf-8")

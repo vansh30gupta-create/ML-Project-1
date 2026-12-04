@@ -1,57 +1,71 @@
-# SilentSpeak – Real-Time Multimodal Sign Language, Alphabet & Lip-Cue Engine
+# SilentSpeak
 
-**Team 90** | GLA University, Mini-Project (CS AIML)  
-Vansh Gupta • Shatrudhan Pandey • Anshul Kumar Singh
+SilentSpeak is a Windows app that turns some Indian Sign Language (ISL) signs into captions and speech. It works offline after it is installed.
 
----
+## Choose how to use SilentSpeak
 
-## Overview
-**SilentSpeak** is a real-time, 100% offline sign-language-to-text-and-speech desktop engine built for accessibility in hospitals, banks, and public service desks. Using an ordinary laptop webcam on CPU only, it combines:
-1. **Dynamic ISL Word/Phrase Recognition** (`silentspeak.onnx`, Residual Dilated 1D-CNN): **36 ISL classes** (`Greetings`, `Places`, `Pronouns`) trained on 757 real ISL videos with 454-dim wrist-relative, shoulder-normalized, and velocity features (**91.22% test accuracy**, **0.35 ms** ONNX CPU latency).
-2. **ISL A–Z Fingerspelling** (`silentspeak_alphabet.onnx`, fine-tuned pretrained **MobileNetV3-Small**): **26 classes (A–Z)** trained on 14,347 hand-cropped ISL images for spelling names, account numbers, and custom words.
-3. **Google MediaPipe Prebuilt Gesture Recognizer** (`gesture_recognizer.task`): Instant zero-shot support for `Thumb_Up`, `Thumb_Down`, `Open_Palm`, `Closed_Fist`, `Victory`, `Pointing_Up`, and `ILoveYou`.
-4. **Lip-Reading & Mouth-Cue Multimodal Stream** (`silentspeak/lip_reader.py` + `silentspeak_lipcue.onnx`): Tracks 40 MediaPipe lip landmarks (`MAR`, lip energy, mouth state) to fuse visual speech cues with signing and supports LRW / LRS2 / LRS3 lip-clip feature extraction.
+### Option 1: Install the downloaded app
 
-## Tech Stack
-- **Python**: 3.14 (`.venv`)
-- **Perception**: OpenCV + MediaPipe Tasks (`HolisticLandmarker` + `GestureRecognizer`)
-- **Deep Learning & Inference**: PyTorch + torchvision (`MobileNetV3-Small`) + ONNX + ONNX Runtime (CPU)
-- **Dataset & Hub Tooling**: Kaggle API (`kaggle`), Hugging Face Hub (`huggingface_hub`, `datasets`), NumPy, scikit-learn
-- **Desktop GUI & Offline TTS**: PyQt6 + `pyttsx3` (non-blocking worker thread, English & Hindi)
-- **Local Storage**: SQLite (`MODEL_VERSION`, `GESTURE`, `TRAINING_SAMPLE`, `SESSION`, `TRANSLATION_LOG`, `SETTING`)
-- **Quality & CI**: `pytest`, `flake8`, GitHub Actions
+This is the easiest option. **You do not need Python.**
 
-## Quick Commands
+1. Download `SilentSpeak-1.2.0-Setup.exe` from the project's Releases page.
+2. Double-click the setup file and follow the steps.
+   - Downloading the file alone does not install the app.
+   - If Windows shows a SmartScreen warning, choose **More info**, then **Run anyway** if you trust this release.
+3. Open SilentSpeak from the Start Menu.
+4. Allow camera access if Windows asks. If the camera does not work, allow desktop apps to use the camera in Windows Privacy settings.
+5. Click **Start Camera** to begin.
+
+For normal installation, use the **Setup.exe** file. The separate `SilentSpeak.exe` is part of the application bundle and should not be copied by itself.
+
+### Option 2: Run the project from source code
+
+Use this option if you want to work on the code. You need Windows 10/11 and Python 3.14.
+
+Open PowerShell in the project folder and run:
+
 ```powershell
-# Activate virtual environment
+py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# 1. Train dynamic 36-class ISL word model (TCN / CNN-BiGRU / BiLSTM -> ONNX)
-python scripts\prepare_dataset.py --aug 4
-python scripts\train.py --arch all --epochs 55
-python scripts\evaluate.py
-
-# 2. Train pretrained MobileNetV3-Small ISL A-Z fingerspelling model -> ONNX
-python scripts\train_alphabet.py --epochs 6 --batch-size 64
-
-# 3. Train Lip-Cue ONNX model (uses data/lip_raw/ if LRW/LRS clips extracted)
-python scripts\train_lip_model.py --epochs 25
-
-# 4. Download external datasets via Kaggle API / Hugging Face / LRW adapter
-python scripts\download_datasets.py --list-catalog
-python scripts\download_datasets.py --kaggle-slug prathumarikeri/indian-sign-language-isl
-python scripts\download_datasets.py --hf-dataset dkourem/Multimodal_Greek_Sign_Language_and_Lip_Reading
-python scripts\download_datasets.py --prepare-lrw-dir path\to\lrw_clips
-
-# 5. Verify privacy, lint, and run tests
-python scripts\verify_privacy.py
-flake8 silentspeak scripts tests main.py
-pytest
-
-# 6. Launch Desktop GUI
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 python main.py
 ```
 
-### Kaggle & LRW/LRS2/LRS3 Notes
-- **Kaggle API**: Place your `kaggle.json` in `C:\Users\<user>\.kaggle\kaggle.json` (or set `KAGGLE_USERNAME` & `KAGGLE_KEY`), then run `download_datasets.py --kaggle-slug ...` or use the **Collector, Datasets & Admin** tab.
-- **LRW / LRS2 / LRS3**: Official Oxford/BBC lip-reading datasets require institutional license approval (~50–300 GB). Once obtained, pass `--prepare-lrw-dir` to extract 24-dim `(15, 24)` lip-landmark `.npy` sequences and retrain with `train_lip_model.py`.
+To check the models without opening the camera or app window:
+
+```powershell
+python main.py --selftest
+```
+
+To run the tests and privacy check:
+
+```powershell
+pytest -q
+python scripts\verify_privacy.py
+```
+
+Installing Python packages may need an internet connection. Once installed, the app and its bundled models run locally.
+
+## Important things to know
+
+- **Camera:** Use a webcam and allow camera access in Windows.
+- **Hindi speech:** Settings includes **Hindi Female (Offline)** and **Hindi Male (Offline)**. They are included with the app and do not need a Windows Hindi voice or an internet download. With Auto voice selected, Hindi uses the female voice.
+- **Supported signs:** The built-in model recognizes a limited set of signs, plus A–Z fingerspelling and several common gestures. It does not understand every sign.
+- **Privacy:** Camera frames are processed in memory. SilentSpeak does not send them over the internet or save them as video.
+- **Saved information:** Settings, custom signs, and optional logs are stored in `%APPDATA%\SilentSpeak`. Back up anything you want to keep before removing this folder.
+- **Retraining:** The installed app can collect samples, but model retraining is available only when running from the source project.
+
+## Building a Windows release
+
+Developers can build and verify the installer with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\make_release.ps1
+```
+
+See [docs/RELEASE.md](docs/RELEASE.md) for version updates and release steps. The release checklist is in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+
+## License
+
+SilentSpeak is licensed under the GNU GPL v3. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for license details for bundled components.

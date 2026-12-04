@@ -1,0 +1,37 @@
+textnorm/_data/romanised: romanised word -> native script tables (rom-native-1.0)
+
+Files: bn.tsv.gz gu.tsv.gz hi.tsv.gz kn.tsv.gz ml.tsv.gz mr.tsv.gz pa.tsv.gz ta.tsv.gz te.tsv.gz
+Format: gzip text, header "#rom-native-1.0<TAB>roman<TAB>native", then one "roman<TAB>native" row per word.
+Used only when a caller turns the option on (normalize_for_inference(..., romanised="native") or the model
+config "frontend": {"romanised": "native"}); off by default.
+
+Source and licence
+------------------
+These tables are adapted from the Dakshina dataset v1.0 (Google Research,
+https://github.com/google-research-datasets/dakshina, released 2020-05-27), which is licensed under the
+Creative Commons Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/). As adapted material, these tables are licensed under
+CC BY-SA 4.0 too. They are provided "as is", without warranty of any kind. The rest of this package keeps its own
+licence (see LICENSE); this notice covers only the files listed above.
+
+Citation: Brian Roark, Lawrence Wolf-Sonkin, Christo Kirov, Sabrina J. Mielke, Cibu Johny, Isin Demirsahin and
+Keith Hall (2020). "Processing South Asian Languages Written in the Latin Script: the Dakshina Dataset."
+Proceedings of the 12th Language Resources and Evaluation Conference (LREC), pp. 2413-2423.
+
+Changes made
+------------
+For each language the word lexicons (native word, romanisation, attestation count; train + dev + test files) were
+inverted, and the token-aligned romanised sentences were counted, excluding every sentence of the dataset's
+romanised test split. Each romanised spelling got the native word with the highest score (aligned-pair count plus a
+lexicon term weighted by the square root of the native word's frequency in the same sentences). A spelling was kept
+only when its best native word had at least 60 % of the score and was seen at least once in the sentences or
+attested at least twice in the lexicons, and when the reading the package already produced for it was neither the
+best word nor a candidate with at least 20 % of the score. The 30,000 spellings with the most evidence were kept
+(fewer where fewer passed: hi 29,065, pa 27,475).
+
+Check (indicative only, not a clean held-out result): on the 5,000 romanised test sentences per language, whose
+sentences were not counted but whose words are in the test-split word lexicon used above, compared with the
+native-script originals, the character error rate of the lines the package flags as romanised input fell by 32 % (ml)
+to 56 % (hi) relative to the reading without the tables (bn 55, gu 53, hi 56, kn 47, ml 32, mr 53, pa 46, ta 37,
+te 46 %); on unseen text the gain is expected to be smaller. No word that the package reads from its English
+transliteration lexicon was changed.

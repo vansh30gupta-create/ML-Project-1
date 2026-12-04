@@ -27,4 +27,7 @@ htmlcov/
 .idea/
 build/
 dist/
+dist/installer/
 *.spec
+!SilentSpeak.spec
+packaging/redist/

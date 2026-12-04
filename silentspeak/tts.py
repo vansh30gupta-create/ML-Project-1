@@ -1,4 +1,4 @@
-"""Non-blocking offline Text-to-Speech engine (Windows SAPI5 + pyttsx3 fallback)."""
+"""Non-blocking offline speech using bundled Hindi TTS and Windows voice fallbacks."""
 
 import logging
 import os
@@ -8,7 +8,13 @@ import sys
 import threading
 import time
 from html import escape as _xml_escape
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+from silentspeak.paths import resource_path
+from silentspeak.tts_voices import AUTO_VOICE_NAME, model_voice_for_selection
+
+if TYPE_CHECKING:
+    from indic_tiny_tts.export.onnx_infer import TinyTTSOnnx
 
 logger = logging.getLogger(__name__)
 
@@ -607,7 +613,8 @@ class OfflineTTS:
         self._rate = rate
         self._volume = volume
         self._language = "en"
-        self._voice_name = "Auto (Match Active Language)"
+        self._voice_name = AUTO_VOICE_NAME
+        self._hindi_tts: Optional["TinyTTSOnnx"] = None
         self._queue: queue.Queue[Optional[tuple[str, bool]]] = queue.Queue(maxsize=8)
         self._stop_event = threading.Event()
         self._spoken_count = 0
@@ -635,7 +642,7 @@ class OfflineTTS:
         self._language = language if language in ("en", "hi") else "en"
 
     def set_voice(self, voice_name: str) -> None:
-        self._voice_name = (voice_name or "Auto (Match Active Language)").strip()
+        self._voice_name = (voice_name or AUTO_VOICE_NAME).strip()
 
     def speak(self, text: str, force: bool = False) -> None:
         """Enqueue text for asynchronous offline speech, suppressing duplicate repeats."""
@@ -766,9 +773,43 @@ class OfflineTTS:
             return devanagari_to_phonetic(text)
         return text
 
-    def _speak_once(self, backend: str, engine: object, text: str) -> None:
+    def _speak_hindi_model(self, text: str, voice: str) -> None:
+        model = self._hindi_tts
+        if model is None:
+            model_dir = resource_path("artifacts/tts/hindi")
+            if not (model_dir / "config.json").is_file():
+                raise FileNotFoundError(f"Bundled Hindi TTS model is missing: {model_dir}")
+            from indic_tiny_tts.export.onnx_infer import TinyTTSOnnx
+
+            model = TinyTTSOnnx(model_dir, threads=1)
+            self._hindi_tts = model
+
+        audio = model.synthesize(
+            text,
+            voice=voice,
+            speed=max(0.5, min(2.0, self._rate / 165.0)),
+        )
+        if audio.size == 0:
+            raise RuntimeError(f"Bundled Hindi TTS returned empty audio for voice {voice!r}")
+
+        import sounddevice as sd
+
+        sd.play(audio * self._volume, samplerate=model.sample_rate)
+        sd.wait()
+
+    def _speak_once(self, backend: str, engine: object | None, text: str) -> None:
         if backend == "headless":
             return
+        model_voice = model_voice_for_selection(self._voice_name, self._language)
+        if model_voice is not None:
+            try:
+                self._speak_hindi_model(text, model_voice)
+                return
+            except Exception:
+                logger.exception("Bundled Hindi TTS failed; falling back to the system voice")
+                if engine is None:
+                    raise
+
         if backend == "sapi":
             has_native_hindi = self._select_sapi_voice(engine, self._language, self._voice_name)
             engine.Rate = self._wpm_to_sapi_rate(self._rate)
@@ -789,6 +830,8 @@ class OfflineTTS:
             engine.setProperty("volume", self._volume)
             engine.say(spoken)
             engine.runAndWait()
+        else:
+            raise RuntimeError(f"No offline speech engine is available (backend={backend!r})")
 
     def _worker(self) -> None:
         coinit = False
@@ -815,7 +858,11 @@ class OfflineTTS:
 
                 text, forced = item
 
-                if (engine is None and backend != "headless") or (not forced and not self.enabled):
+                bundled_voice = model_voice_for_selection(self._voice_name, self._language)
+                if (
+                    (engine is None and backend != "headless" and bundled_voice is None)
+                    or (not forced and not self.enabled)
+                ):
                     continue
 
                 try:

@@ -4,6 +4,7 @@ from pathlib import Path
 import json
 import shutil
 import numpy as np
+import pytest
 
 from scripts.verify_privacy import verify_privacy
 from silentspeak.collector import GestureSampleCollector
@@ -16,6 +17,7 @@ from silentspeak.sentence_builder import SentenceBuilder
 VOCAB_SRC = Path(__file__).resolve().parent.parent / "data" / "vocabulary.json"
 
 
+@pytest.mark.requires_torch
 def test_collector_and_pipeline_e2e(tmp_path: Path) -> None:
     vocab_path = tmp_path / "vocabulary.json"
     shutil.copy2(VOCAB_SRC, vocab_path)
@@ -68,6 +70,7 @@ def test_privacy_verification() -> None:
     assert verify_privacy() is True
 
 
+@pytest.mark.requires_torch
 def test_ten_sample_custom_gesture_generalizes_to_other_users() -> None:
     from scripts.prepare_dataset import augment_raw_sequence, perform_group_aware_split
     from scripts.train import train_architecture

@@ -1,7 +1,7 @@
 # SilentSpeak Configuration (Section 10.3)
 app:
   name: "SilentSpeak"
-  version: "1.1.0"
+  version: "1.2.0"
   default_domain: "General"   # General | Hospital | Bank
   default_language: "en"      # en | hi
   default_mode: "Hybrid"      # Words | Alphabet | Hybrid

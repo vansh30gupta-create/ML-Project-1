@@ -1,3 +1,5 @@
 """SilentSpeak: Real-Time Sign Language-to-Speech Translation & Accessibility Engine."""
 
-__version__ = "1.0.0"
+from silentspeak.__version__ import __version__
+
+__all__ = ["__version__"]

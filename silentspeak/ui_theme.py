@@ -1,11 +1,12 @@
 """Design tokens, WCAG AA stylesheets, and offline ISL sign guides for SilentSpeak."""
 
 from dataclasses import dataclass
-from pathlib import Path
 import sys
 from typing import Dict
 
-_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+from silentspeak.paths import resource_path
+
+_ASSETS_DIR = resource_path("silentspeak/assets")
 _CHEVRON_SVG_PATH = (_ASSETS_DIR / "chevron_down.svg").as_posix()
 _CHEVRON_DARK_SVG_PATH = (_ASSETS_DIR / "chevron_down_dark.svg").as_posix()
 _CHEVRON_UP_SVG_PATH = (_ASSETS_DIR / "chevron_up.svg").as_posix()

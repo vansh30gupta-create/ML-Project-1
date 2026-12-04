@@ -1,0 +1,12 @@
+SilentSpeak v1.2.0 - Offline Indian Sign Language Translator
+
+Privacy & Offline Operation Notice:
+- 100% offline desktop application: no internet connection is required or used.
+- Webcam frames are processed strictly in memory; no photos or videos are recorded or uploaded.
+- Your personal settings, custom signs, and optional local logs are stored privately in your Windows %APPDATA%\SilentSpeak folder and preserved across upgrades.
+
+System Requirements:
+- Windows 10 (64-bit, build 1809 or newer) or Windows 11
+- Working webcam (USB or integrated)
+- Speakers/headphones for offline text-to-speech output
+- Administrator note: To change the Admin PIN on first unlock, check your administrator setup documentation.

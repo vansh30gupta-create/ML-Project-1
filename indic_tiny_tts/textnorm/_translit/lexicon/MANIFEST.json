@@ -1,0 +1,167 @@
+{
+ "beam": 10,
+ "cap": 50,
+ "cmu_attested": 0.0,
+ "cmu_base": -0.7,
+ "cmu_min_count": 20,
+ "cmudict": "pip cmudict 1.1.3 (first pronunciation)",
+ "frozen_snapshot": {
+  "path": "lexicon/frozen/translit-1.2.tsv.gz",
+  "rule": "add-only",
+  "sha256": "1d984fa910eb79a4805d4f77d6b08176bce8743dd8c74d727853ac0212cafa30"
+ },
+ "lambda_in_domain": 0.5,
+ "langs": {
+  "as": {
+   "by_source": {
+    "cmu": 206,
+    "ctrl": 2,
+    "expand": 7,
+    "letters": 388,
+    "override": 31,
+    "rules": 2,
+    "xlit": 7902
+   },
+   "bytes": 65949,
+   "entries": 8538,
+   "sha256": "364f37eead6b6d51a8c778abcf7dc64ff216af7dab05dcbe75c965c86378075e"
+  },
+  "bn": {
+   "by_source": {
+    "cmu": 237,
+    "ctrl": 4,
+    "expand": 11,
+    "letters": 696,
+    "override": 181,
+    "rules": 1,
+    "xlit": 16407
+   },
+   "bytes": 137172,
+   "entries": 17537,
+   "sha256": "02a62002750c4da87cc81fda9e57efb49eb9b7b33c76f6d751ec32f47e00f811"
+  },
+  "gu": {
+   "by_source": {
+    "cmu": 121,
+    "ctrl": 6,
+    "expand": 8,
+    "letters": 535,
+    "override": 28,
+    "rules": 1,
+    "xlit": 11978
+   },
+   "bytes": 98687,
+   "entries": 12677,
+   "sha256": "7c1730beb1c1f31d4bd94f987383ea48adeff9bf0f56d075d024b706d86f95a7"
+  },
+  "hi": {
+   "by_source": {
+    "cmu": 154,
+    "ctrl": 7,
+    "expand": 10,
+    "letters": 465,
+    "override": 51,
+    "xlit": 9388
+   },
+   "bytes": 81014,
+   "entries": 10075,
+   "sha256": "2956d724f6fbd184e02ccf40de46ab9749b4764082c4e3d8570da09714fca4f5"
+  },
+  "kn": {
+   "by_source": {
+    "cmu": 160,
+    "ctrl": 2,
+    "expand": 6,
+    "letters": 331,
+    "override": 29,
+    "xlit": 7429
+   },
+   "bytes": 60831,
+   "entries": 7957,
+   "sha256": "41f7ce1b102bcd168b192170efac262f2ac38e9d94bc845c5bfd441f77059f8b"
+  },
+  "ml": {
+   "by_source": {
+    "cmu": 93,
+    "ctrl": 6,
+    "expand": 8,
+    "letters": 450,
+    "override": 33,
+    "xlit": 11996
+   },
+   "bytes": 103176,
+   "entries": 12586,
+   "sha256": "86f1e2c670a3e9da2aa12189bf782cda7f9e7c5061e5585b3dd32c7937b182e9"
+  },
+  "mr": {
+   "by_source": {
+    "cmu": 162,
+    "ctrl": 6,
+    "expand": 7,
+    "letters": 539,
+    "override": 28,
+    "xlit": 11775
+   },
+   "bytes": 99538,
+   "entries": 12517,
+   "sha256": "274ce93b15b944f3449e7d1a2db7b70476fd2b1943b9c43c664ff5e4e754ca81"
+  },
+  "or": {
+   "by_source": {
+    "cmu": 153,
+    "ctrl": 3,
+    "expand": 7,
+    "letters": 341,
+    "override": 38,
+    "xlit": 7828
+   },
+   "bytes": 63831,
+   "entries": 8370,
+   "sha256": "4abe03ed360ca7186a4f34fd851b01a32b7490679ac598bf7154afca6ee2d9fc"
+  },
+  "pa": {
+   "by_source": {
+    "cmu": 192,
+    "ctrl": 1,
+    "expand": 5,
+    "letters": 390,
+    "override": 34,
+    "xlit": 9414
+   },
+   "bytes": 76859,
+   "entries": 10036,
+   "sha256": "d0f44c43fc76d3d3499ae4393085ca99148ca8c818d3ae27865149fdc2294bfe"
+  },
+  "ta": {
+   "by_source": {
+    "cmu": 133,
+    "ctrl": 8,
+    "expand": 6,
+    "letters": 461,
+    "override": 75,
+    "xlit": 12481
+   },
+   "bytes": 104091,
+   "entries": 13164,
+   "sha256": "c2ca3d4f461ec9c460f76ccf744513227a53302bbd52a95ac65e61efa5259e6f"
+  },
+  "te": {
+   "by_source": {
+    "cmu": 114,
+    "ctrl": 3,
+    "expand": 5,
+    "letters": 235,
+    "override": 41,
+    "xlit": 5356
+   },
+   "bytes": 44176,
+   "entries": 5754,
+   "sha256": "d43ce588b3f124e538c23f40ec8e59102c4f895e3ff8e89d484d8e1312f1b003"
+  }
+ },
+ "max_rank": 8,
+ "model": "AI4Bharat IndicXlit en->indic v1.0 (ai4bharat-transliteration 1.1.3, fairseq 0.12.2, torch 2.1.2 CPU)",
+ "mu": 0.03,
+ "nbest": 8,
+ "translit_version": "translit-1.2"
+}
