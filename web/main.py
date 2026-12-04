@@ -1,4 +1,4 @@
-"""Vercel-ready Flask web application for SilentSpeak (top-level `app`)."""
+"""Vercel-ready Flask web application mirroring SilentSpeak desktop features."""
 
 from __future__ import annotations
 
@@ -105,6 +105,36 @@ def _resample_to_seq_len(arr: np.ndarray) -> np.ndarray:
     return arr[idx]
 
 
+def _match_custom_signs(feat: np.ndarray, custom_signs: List[Dict[str, Any]]) -> tuple[str, float]:
+    """Compare live normalized (30, 454) tensor against Admin-recorded custom sign prototypes."""
+    if not custom_signs:
+        return "", 0.0
+    live_vec = feat.mean(axis=0)
+    live_norm = float(np.linalg.norm(live_vec))
+    if live_norm < 1e-6:
+        return "", 0.0
+    best_lbl = ""
+    best_sim = 0.0
+    for item in custom_signs:
+        lbl = str(item.get("label", "")).strip()
+        proto = item.get("prototype")
+        if not lbl or not isinstance(proto, list) or len(proto) != 454:
+            continue
+        p_vec = np.asarray(proto, dtype=np.float32)
+        p_norm = float(np.linalg.norm(p_vec))
+        if p_norm < 1e-6:
+            continue
+        sim = float(np.dot(live_vec, p_vec) / (live_norm * p_norm))
+        if sim > best_sim:
+            best_sim = sim
+            best_lbl = lbl
+    # Map cosine similarity [0.78 .. 0.98] -> confidence [0.55 .. 0.96]
+    if best_sim >= 0.84:
+        conf = min(0.97, 0.55 + (best_sim - 0.84) * 3.0)
+        return best_lbl, float(conf)
+    return "", 0.0
+
+
 @app.route("/", methods=["GET"])
 def index():
     return send_from_directory(str(STATIC_DIR), "index.html")
@@ -175,10 +205,34 @@ def api_translate():
     tokens = payload.get("tokens") or []
     domain = str(payload.get("domain", DEFAULT_DOMAIN))
     language = str(payload.get("language", DEFAULT_LANGUAGE))
+    custom_phrases = payload.get("custom_phrases") or {}
     if not isinstance(tokens, list):
         return jsonify({"error": "'tokens' must be a list of strings"}), 400
-    phrase = _SENTENCE_BUILDER.translate(tokens, domain=domain, language=language)
+    last = str(tokens[-1]).strip() if tokens else ""
+    if last and isinstance(custom_phrases, dict) and last in custom_phrases:
+        phrase = str(custom_phrases[last])
+    else:
+        phrase = _SENTENCE_BUILDER.translate(tokens, domain=domain, language=language)
     return jsonify({"tokens": tokens, "domain": domain, "language": language, "phrase": phrase})
+
+
+@app.route("/api/train_custom", methods=["POST"])
+def api_train_custom():
+    """Build a normalized 454-dim prototype from Admin-recorded (30, 153) bursts."""
+    payload = request.get_json(silent=True) or {}
+    label = str(payload.get("label", "")).strip()
+    samples = payload.get("samples") or []
+    if not label or not isinstance(samples, list) or not samples:
+        return jsonify({"error": "Label and at least 1 recorded sample are required"}), 400
+    feats = []
+    for seq in samples:
+        arr = _resample_to_seq_len(np.asarray(seq, dtype=np.float32))
+        if arr.ndim == 2 and arr.shape[1] in (153, 258):
+            feats.append(normalize(arr).mean(axis=0))
+    if not feats:
+        return jsonify({"error": "No valid (T, 153) samples provided"}), 400
+    proto = np.mean(np.stack(feats, axis=0), axis=0).astype(np.float32)
+    return jsonify({"label": label, "sample_count": len(feats), "prototype": np.round(proto, 5).tolist()})
 
 
 @app.route("/api/predict", methods=["POST"])
@@ -192,6 +246,8 @@ def api_predict():
     language = str(payload.get("language", DEFAULT_LANGUAGE))
     mirror = bool(payload.get("mirror", False))
     threshold = float(payload.get("threshold", CONFIDENCE_THRESHOLD))
+    lip_boost = bool(payload.get("lip_articulating", False))
+    custom_signs = payload.get("custom_signs") or []
 
     if not isinstance(seq, list) or not seq:
         return jsonify({"error": "'sequence' must be a non-empty list of landmark vectors"}), 400
@@ -219,24 +275,37 @@ def api_predict():
         active = (flags[:, 0] > 0.5) | (flags[:, 1] > 0.5)
         active_count = int(active.sum())
         vel_hand = float(np.abs(feat[active, 328:454]).mean()) if active_count > 0 else 0.0
-        if active_count < 5 or vel_hand < 0.0025:
+        if active_count < 5 or vel_hand < 0.0020:
             gated_idle = True
 
     if gated_idle:
         probs = np.full(len(_CLASSES), 1.0 / len(_CLASSES), dtype=np.float32)
+        c_lbl, c_conf = "", 0.0
     else:
         logits = _SESSION.run([_OUTPUT_NAME], {_INPUT_NAME: np.expand_dims(feat, axis=0)})[0]
         probs = _softmax(logits)[0]
+        if lip_boost:
+            top_k = int(np.argmax(probs))
+            probs[top_k] = probs[top_k] + 0.04
+            probs = probs / np.sum(probs)
+        c_lbl, c_conf = _match_custom_signs(feat, custom_signs)
 
     top_idx = np.argsort(probs)[::-1][:3]
     best_i = int(top_idx[0])
     second_conf = float(probs[int(top_idx[1])]) if len(top_idx) > 1 else 0.0
     best_label = _CLASSES[best_i]
     best_conf = float(probs[best_i])
-    confident = (not gated_idle) and best_conf >= threshold and (best_conf - second_conf) >= 0.10
-    phrase = "" if gated_idle else _SENTENCE_BUILDER.translate([best_label], domain, language)
-    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
+    if c_lbl and c_conf > best_conf:
+        best_label = c_lbl
+        best_conf = c_conf
+        phrase = str(next((x.get("phrase") or c_lbl for x in custom_signs if x.get("label") == c_lbl), c_lbl))
+        confident = best_conf >= threshold
+    else:
+        confident = (not gated_idle) and best_conf >= threshold and (best_conf - second_conf) >= 0.08
+        phrase = "" if gated_idle else _SENTENCE_BUILDER.translate([best_label], domain, language)
+
+    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return jsonify(
         {
             "label": best_label,
@@ -244,6 +313,8 @@ def api_predict():
             "gated_idle": gated_idle,
             "confident": confident,
             "phrase": phrase,
+            "probs": [round(float(x), 4) for x in probs],
+            "classes": _CLASSES,
             "top3": [{"label": _CLASSES[int(i)], "confidence": round(float(probs[i]), 4)} for i in top_idx],
             "latency_ms": latency_ms,
         }
