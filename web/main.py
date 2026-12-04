@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sys
@@ -20,7 +21,7 @@ if str(BASE_DIR) not in sys.path:
 from features_lite import SEQ_LEN, mirror_raw_sequence, normalize  # noqa: E402
 from sentence_builder_lite import SentenceBuilderLite  # noqa: E402
 
-APP_NAME = os.environ.get("SILENTSPEAK_APP_NAME", "SilentSpeak Web")
+APP_NAME = os.environ.get("SILENTSPEAK_APP_NAME", "SilentSpeak")
 DEFAULT_DOMAIN = os.environ.get("SILENTSPEAK_DEFAULT_DOMAIN", "General")
 if DEFAULT_DOMAIN not in SentenceBuilderLite.SUPPORTED_DOMAINS:
     DEFAULT_DOMAIN = "General"
@@ -34,10 +35,16 @@ ARTIFACTS_DIR = BASE_DIR / "artifacts"
 DATA_DIR = BASE_DIR / "data"
 MEDIA_DIR = DATA_DIR / "sign_directory" / "media"
 MANIFEST_PATH = DATA_DIR / "sign_directory" / "manifest.json"
+DEMO_SAMPLES_PATH = DATA_DIR / "demo_samples.json"
 
 MODEL_PATH = ARTIFACTS_DIR / "silentspeak_v2.onnx"
 CLASSES_PATH = ARTIFACTS_DIR / "classes.json"
+ALPHA_MODEL_PATH = ARTIFACTS_DIR / "silentspeak_alphabet.onnx"
+ALPHA_CLASSES_PATH = ARTIFACTS_DIR / "alphabet_classes.json"
 VOCAB_PATH = DATA_DIR / "vocabulary.json"
+
+IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(1, 3, 1, 1)
+IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32).reshape(1, 3, 1, 1)
 
 # Top-level Flask WSGI app required by Vercel @vercel/python
 app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
@@ -45,16 +52,23 @@ app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
 _CLASSES: List[str] = (
     json.loads(CLASSES_PATH.read_text(encoding="utf-8")) if CLASSES_PATH.exists() else []
 )
+_ALPHA_CLASSES: List[str] = (
+    json.loads(ALPHA_CLASSES_PATH.read_text(encoding="utf-8")) if ALPHA_CLASSES_PATH.exists() else []
+)
 _SENTENCE_BUILDER = SentenceBuilderLite(VOCAB_PATH)
 _MANIFEST: Dict[str, Any] = (
     json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     if MANIFEST_PATH.exists()
     else {"entries": [], "categories": ["All"], "summary": {}}
 )
+_DEMO_SAMPLES: Dict[str, Any] = (
+    json.loads(DEMO_SAMPLES_PATH.read_text(encoding="utf-8")) if DEMO_SAMPLES_PATH.exists() else {}
+)
 
 _SESS_OPTS = ort.SessionOptions()
 _SESS_OPTS.intra_op_num_threads = 1
 _SESS_OPTS.inter_op_num_threads = 1
+
 _SESSION = (
     ort.InferenceSession(str(MODEL_PATH), sess_options=_SESS_OPTS, providers=["CPUExecutionProvider"])
     if MODEL_PATH.exists()
@@ -62,6 +76,16 @@ _SESSION = (
 )
 _INPUT_NAME = _SESSION.get_inputs()[0].name if _SESSION is not None else ""
 _OUTPUT_NAME = _SESSION.get_outputs()[0].name if _SESSION is not None else ""
+
+_ALPHA_SESSION = (
+    ort.InferenceSession(
+        str(ALPHA_MODEL_PATH), sess_options=_SESS_OPTS, providers=["CPUExecutionProvider"]
+    )
+    if ALPHA_MODEL_PATH.exists()
+    else None
+)
+_ALPHA_INPUT_NAME = _ALPHA_SESSION.get_inputs()[0].name if _ALPHA_SESSION is not None else ""
+_ALPHA_OUTPUT_NAME = _ALPHA_SESSION.get_outputs()[0].name if _ALPHA_SESSION is not None else ""
 
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
@@ -98,11 +122,14 @@ def api_health():
             "status": "ok",
             "app_name": APP_NAME,
             "model_loaded": _SESSION is not None,
+            "alphabet_loaded": _ALPHA_SESSION is not None,
             "num_classes": len(_CLASSES),
+            "num_alphabet_classes": len(_ALPHA_CLASSES),
             "total_directory_signs": len(_MANIFEST.get("entries", [])),
             "default_domain": DEFAULT_DOMAIN,
             "default_language": DEFAULT_LANGUAGE,
             "confidence_threshold": CONFIDENCE_THRESHOLD,
+            "demo_words": sorted(_DEMO_SAMPLES.keys()),
         }
     )
 
@@ -134,6 +161,14 @@ def api_signs():
     )
 
 
+@app.route("/api/demo_sample/<word>", methods=["GET"])
+def api_demo_sample(word: str):
+    seq = _DEMO_SAMPLES.get(word)
+    if seq is None:
+        return jsonify({"error": f"No demo sample for '{word}'"}), 404
+    return jsonify({"word": word, "sequence": seq})
+
+
 @app.route("/api/translate", methods=["POST"])
 def api_translate():
     payload = request.get_json(silent=True) or {}
@@ -149,13 +184,14 @@ def api_translate():
 @app.route("/api/predict", methods=["POST"])
 def api_predict():
     if _SESSION is None or not _CLASSES:
-        return jsonify({"error": "ONNX model bundle not loaded on server"}), 500
+        return jsonify({"error": "Dynamic ONNX model bundle not loaded on server"}), 500
 
     payload = request.get_json(silent=True) or {}
     seq = payload.get("sequence")
     domain = str(payload.get("domain", DEFAULT_DOMAIN))
     language = str(payload.get("language", DEFAULT_LANGUAGE))
     mirror = bool(payload.get("mirror", False))
+    threshold = float(payload.get("threshold", CONFIDENCE_THRESHOLD))
 
     if not isinstance(seq, list) or not seq:
         return jsonify({"error": "'sequence' must be a non-empty list of landmark vectors"}), 400
@@ -194,8 +230,10 @@ def api_predict():
 
     top_idx = np.argsort(probs)[::-1][:3]
     best_i = int(top_idx[0])
+    second_conf = float(probs[int(top_idx[1])]) if len(top_idx) > 1 else 0.0
     best_label = _CLASSES[best_i]
     best_conf = float(probs[best_i])
+    confident = (not gated_idle) and best_conf >= threshold and (best_conf - second_conf) >= 0.10
     phrase = "" if gated_idle else _SENTENCE_BUILDER.translate([best_label], domain, language)
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
@@ -204,9 +242,49 @@ def api_predict():
             "label": best_label,
             "confidence": round(best_conf, 4),
             "gated_idle": gated_idle,
-            "confident": (not gated_idle) and best_conf >= CONFIDENCE_THRESHOLD,
+            "confident": confident,
             "phrase": phrase,
             "top3": [{"label": _CLASSES[int(i)], "confidence": round(float(probs[i]), 4)} for i in top_idx],
+            "latency_ms": latency_ms,
+        }
+    )
+
+
+@app.route("/api/predict_alphabet", methods=["POST"])
+def api_predict_alphabet():
+    if _ALPHA_SESSION is None or not _ALPHA_CLASSES:
+        return jsonify({"error": "Alphabet ONNX model not loaded on server"}), 500
+
+    payload = request.get_json(silent=True) or {}
+    rgb_b64 = payload.get("rgb_b64")
+    if not isinstance(rgb_b64, str) or not rgb_b64:
+        return jsonify({"error": "'rgb_b64' (base64 128x128x3 uint8 RGB) is required"}), 400
+
+    try:
+        raw = base64.b64decode(rgb_b64)
+        img = np.frombuffer(raw, dtype=np.uint8)
+        if img.size != 128 * 128 * 3:
+            return jsonify({"error": f"Expected 49152 RGB bytes, got {img.size}"}), 400
+        rgb = img.reshape(128, 128, 3).astype(np.float32) / 255.0
+    except Exception as exc:
+        return jsonify({"error": f"Invalid image buffer: {exc}"}), 400
+
+    t0 = time.perf_counter()
+    chw = np.transpose(rgb, (2, 0, 1))[None, ...]
+    tensor = ((chw - IMAGENET_MEAN) / IMAGENET_STD).astype(np.float32)
+    logits = _ALPHA_SESSION.run([_ALPHA_OUTPUT_NAME], {_ALPHA_INPUT_NAME: tensor})[0]
+    probs = _softmax(logits)[0]
+    top_idx = np.argsort(probs)[::-1][:3]
+    best_i = int(top_idx[0])
+    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+
+    return jsonify(
+        {
+            "letter": _ALPHA_CLASSES[best_i],
+            "confidence": round(float(probs[best_i]), 4),
+            "top3": [
+                {"letter": _ALPHA_CLASSES[int(i)], "confidence": round(float(probs[i]), 4)} for i in top_idx
+            ],
             "latency_ms": latency_ms,
         }
     )

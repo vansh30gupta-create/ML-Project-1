@@ -3,19 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SilentSpeak Web — Real-Time ISL Recognition & Bilingual Speech</title>
+    <title>SilentSpeak — Real-Time Sign Language Translator</title>
     <style>
       :root {
         --bg: #0b1120;
-        --panel: #111827;
-        --panel2: #1e293b;
-        --border: #334155;
-        --text: #f8fafc;
+        --header: #0f172a;
+        --panel: #111b2e;
+        --panel2: #17233a;
+        --border: #25344f;
+        --text: #f1f5f9;
         --muted: #94a3b8;
-        --accent: #3b82f6;
-        --accent-hover: #2563eb;
-        --teal: #14b8a6;
+        --blue: #2563eb;
+        --blue-hover: #1d4ed8;
+        --cyan: #22d3ee;
         --green: #22c55e;
+        --green-bg: rgba(34, 197, 94, 0.16);
       }
       * { box-sizing: border-box; }
       body {
@@ -23,107 +25,301 @@
         background: var(--bg);
         color: var(--text);
         font-family: "Segoe UI", "Nirmala UI", system-ui, sans-serif;
-        line-height: 1.5;
-      }
-      header {
-        background: #0f172a;
-        border-bottom: 1px solid var(--border);
-        padding: 14px 24px;
+        min-height: 100vh;
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
+      }
+      .topbar {
+        background: var(--header);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 20px;
+        display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
+        flex-wrap: wrap;
       }
-      .brand { font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-      .pill {
-        background: rgba(34, 197, 94, 0.15);
-        color: #86efac;
-        border: 1px solid rgba(34, 197, 94, 0.35);
-        border-radius: 999px;
-        padding: 3px 11px;
-        font-size: 0.78rem;
-        font-weight: 600;
-      }
-      nav { display: flex; gap: 8px; }
-      button.tab-btn {
+      .brand-row { display: flex; align-items: center; gap: 12px; }
+      .brand-title { font-weight: 700; font-size: 1.05rem; }
+      .status-dot { color: var(--muted); font-size: 0.84rem; }
+      .top-actions { display: flex; gap: 8px; align-items: center; }
+      .nav-btn {
         background: var(--panel2);
         color: var(--text);
         border: 1px solid var(--border);
         border-radius: 8px;
-        padding: 8px 16px;
-        cursor: pointer;
+        padding: 7px 14px;
+        font-size: 0.85rem;
         font-weight: 600;
+        cursor: pointer;
       }
-      button.tab-btn.active { background: var(--accent); border-color: var(--accent); }
-      main { max-width: 1220px; margin: 0 auto; padding: 22px 18px 48px; }
-      .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
-      @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-      .card {
-        background: var(--panel);
+      .nav-btn.active { background: var(--blue); border-color: var(--blue); }
+
+      .workspace {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 18px 18px;
+        max-width: 1440px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .live-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 14px;
+        align-items: stretch;
+      }
+      @media (max-width: 960px) { .live-main { grid-template-columns: 1fr; } }
+
+      .camera-stage {
+        position: relative;
+        background: #060b16;
         border: 1px solid var(--border);
         border-radius: 14px;
-        padding: 18px;
-      }
-      .cam-wrap {
-        position: relative;
-        width: 100%;
-        aspect-ratio: 4/3;
-        background: #020617;
-        border-radius: 10px;
+        min-height: 430px;
+        aspect-ratio: 16 / 10;
         overflow: hidden;
-        border: 1px solid var(--border);
         display: flex;
         align-items: center;
         justify-content: center;
       }
-      video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: none; }
-      .cam-placeholder { text-align: center; color: var(--muted); padding: 20px; }
-      .controls-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+      #previewCanvas {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: none;
+      }
+      #webcamVideo { display: none; }
+      .idle-overlay {
+        text-align: center;
+        padding: 24px;
+        max-width: 420px;
+      }
+      .cam-icon {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 14px;
+        border-radius: 14px;
+        border: 2px solid #38bdf8;
+        color: #38bdf8;
+        display: grid;
+        place-items: center;
+        font-size: 1.5rem;
+      }
+      .idle-overlay h2 { margin: 0 0 8px; font-size: 1.15rem; }
+      .idle-overlay p { margin: 0 0 18px; color: var(--muted); font-size: 0.88rem; }
+      .live-hud {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+        gap: 8px;
+      }
+      .hud-pill {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 0.8rem;
+        color: #e2e8f0;
+      }
+
+      .side-panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .side-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .side-tab {
+        background: var(--panel2);
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px;
+        font-weight: 600;
+        font-size: 0.84rem;
+        cursor: pointer;
+      }
+      .side-tab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+      .btn-primary {
+        background: var(--blue);
+        color: #fff;
+        border: none;
+        border-radius: 9px;
+        padding: 10px 14px;
+        font-weight: 700;
+        font-size: 0.92rem;
+        cursor: pointer;
+        width: 100%;
+      }
+      .btn-primary:hover { background: var(--blue-hover); }
+      .btn-danger { background: #dc2626; }
+      .btn-danger:hover { background: #b91c1c; }
+
+      label.ctrl-lbl { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
       select, input[type="search"] {
+        width: 100%;
         background: var(--panel2);
         color: var(--text);
         border: 1px solid var(--border);
         border-radius: 8px;
-        padding: 8px 12px;
-        font-size: 0.92rem;
+        padding: 8px 10px;
+        font-size: 0.88rem;
       }
-      .btn {
-        background: var(--accent);
-        color: #fff;
-        border: none;
+      .seg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .seg-btn {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
         border-radius: 8px;
-        padding: 9px 15px;
+        padding: 7px 6px;
+        font-size: 0.82rem;
         font-weight: 600;
         cursor: pointer;
       }
-      .btn:hover { background: var(--accent-hover); }
-      .btn-secondary { background: var(--panel2); border: 1px solid var(--border); }
-      .btn-secondary:hover { background: #293548; }
-      .output-box {
-        margin-top: 14px;
-        background: #0f172a;
+      .seg-btn.active { background: var(--blue); border-color: var(--blue); }
+
+      .autospeak-bar {
+        background: var(--green-bg);
+        border: 1px solid rgba(34, 197, 94, 0.35);
+        color: #86efac;
+        border-radius: 9px;
+        padding: 8px 12px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+      }
+      .autospeak-bar.off {
+        background: var(--panel2);
+        border-color: var(--border);
+        color: var(--muted);
+      }
+
+      .demo-box {
+        background: var(--panel2);
         border: 1px solid var(--border);
         border-radius: 10px;
-        padding: 14px;
+        padding: 10px;
       }
-      .phrase { font-size: 1.3rem; font-weight: 700; color: #93c5fd; margin: 6px 0; min-height: 2rem; }
-      .meta { font-size: 0.85rem; color: var(--muted); }
-      .chip-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; max-height: 260px; overflow-y: auto; }
-      .sign-chip {
+      .demo-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+      .chip-btn {
+        background: #0f172a;
+        color: #cbd5e1;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 0.77rem;
+        cursor: pointer;
+      }
+      .chip-btn:hover { border-color: var(--cyan); color: #67e8f9; }
+
+      .mini-dir-list {
+        overflow-y: auto;
+        max-height: 410px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .mini-dir-item {
+        background: var(--panel2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        cursor: pointer;
+      }
+      .mini-dir-item:hover { border-color: var(--blue); }
+      .mini-dir-item img { width: 58px; height: 44px; object-fit: cover; border-radius: 6px; }
+
+      .output-dock {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px 16px;
+      }
+      .dock-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 6px;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .dock-main {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .caption-text { font-size: 1.4rem; font-weight: 700; color: #f8fafc; min-height: 1.8rem; }
+      .dock-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+      .dock-btn {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 0.83rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .dock-btn.primary { background: var(--blue); border-color: var(--blue); }
+      .recent-row {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      /* Full Sign Directory Page */
+      .dir-page {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px;
+      }
+      .dir-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+      .cat-pill {
         background: var(--panel2);
         color: var(--text);
         border: 1px solid var(--border);
         border-radius: 999px;
-        padding: 5px 12px;
-        font-size: 0.83rem;
+        padding: 6px 14px;
+        font-size: 0.82rem;
+        font-weight: 600;
         cursor: pointer;
       }
-      .sign-chip:hover { border-color: var(--teal); color: #5eead4; }
-      .dir-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
-      .dir-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 14px; }
+      .cat-pill.active { background: var(--blue); border-color: var(--blue); }
+      .dir-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 14px;
+      }
       .sign-card {
-        background: var(--panel);
+        background: #0d1628;
         border: 1px solid var(--border);
         border-radius: 12px;
         overflow: hidden;
@@ -131,138 +327,337 @@
         flex-direction: column;
       }
       .sign-card img { width: 100%; height: 155px; object-fit: cover; background: #020617; }
-      .sign-card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-      .sign-title { font-weight: 700; font-size: 1rem; display: flex; justify-content: space-between; }
-      .badge { font-size: 0.72rem; background: var(--panel2); padding: 2px 8px; border-radius: 6px; color: #cbd5e1; }
-      .hidden { display: none; }
+      .sign-card-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+      .hidden { display: none !important; }
     </style>
   </head>
   <body>
-    <header>
-      <div class="brand">
-        <span id="appTitle">SilentSpeak Web</span>
-        <span class="pill" id="healthBadge">Loading ONNX model...</span>
+    <header class="topbar">
+      <div class="brand-row">
+        <span class="brand-title" id="appName">SilentSpeak</span>
+        <span class="status-dot" id="topStatus">· Initializing models...</span>
       </div>
-      <nav>
-        <button class="tab-btn active" onclick="switchTab('live', this)">Live Translator</button>
-        <button class="tab-btn" onclick="switchTab('directory', this)">Sign Directory (62)</button>
-      </nav>
+      <div class="top-actions">
+        <button class="nav-btn active" id="navLiveBtn" onclick="openMainView('live')">Live Translator</button>
+        <button class="nav-btn" id="navDirBtn" onclick="openMainView('directory')">Sign Directory (62)</button>
+      </div>
     </header>
 
-    <main>
-      <section id="tab-live" class="grid-2">
-        <div class="card">
-          <h3 style="margin-top:0">Browser Webcam + ONNX Server Inference</h3>
-          <div class="cam-wrap">
-            <video id="webcam" autoplay playsinline muted></video>
-            <div class="cam-placeholder" id="camStatus">
-              Click <b>Start Camera</b> to run MediaPipe landmarks in your browser and classify with Vercel ONNX API,
-              or test any sign on the right without a camera.
+    <div class="workspace">
+      <section id="view-live">
+        <div class="live-main">
+          <div class="camera-stage">
+            <video id="webcamVideo" autoplay playsinline muted></video>
+            <canvas id="previewCanvas" width="640" height="480"></canvas>
+            <div class="live-hud">
+              <span class="hud-pill" id="hudPred">Idle · Ready</span>
+              <span class="hud-pill" id="hudStats">Word ONNX + A-Z ONNX Ready</span>
+            </div>
+            <div class="idle-overlay" id="idleOverlay">
+              <div class="cam-icon">🎥</div>
+              <h2>Ready to translate your signs</h2>
+              <p>Sit in good light, keep your hands inside the frame, and click Start Camera — or test real ONNX predictions instantly with a sample sign.</p>
+              <button class="btn-primary" style="width:auto; padding:10px 22px;" onclick="toggleCamera()">▶ Start Camera</button>
             </div>
           </div>
-          <div class="controls-row">
-            <button class="btn" id="camBtn" onclick="toggleCamera()">Start Camera</button>
-            <select id="langSelect" onchange="retranslate()">
-              <option value="en">English (en)</option>
-              <option value="hi">Hindi (hi)</option>
-            </select>
-            <select id="domainSelect" onchange="retranslate()">
-              <option value="General">General</option>
-              <option value="Hospital">Hospital</option>
-              <option value="Bank">Bank</option>
-            </select>
-            <button class="btn btn-secondary" onclick="speakPhrase()">Speak</button>
-            <button class="btn btn-secondary" onclick="clearTokens()">Clear</button>
-          </div>
-          <div class="output-box">
-            <div class="meta" id="tokenTrail">Signs: —</div>
-            <div class="phrase" id="captionOutput">Select a sign or enable camera to translate</div>
-            <div class="meta" id="inferMeta">Model: silentspeak_v2.onnx (36 dynamic words · 454-dim kinematic engine)</div>
-          </div>
+
+          <aside class="side-panel">
+            <div class="side-tabs">
+              <button class="side-tab active" id="sideTabCtrl" onclick="switchSideTab('controls')">Controls</button>
+              <button class="side-tab" id="sideTabDir" onclick="switchSideTab('directory')">Directory (62)</button>
+            </div>
+
+            <div id="sideControls" style="display:flex; flex-direction:column; gap:10px;">
+              <button class="btn-primary" id="camToggleBtn" onclick="toggleCamera()">▶ Start Camera</button>
+
+              <div>
+                <label class="ctrl-lbl">Language</label>
+                <select id="langSelect" onchange="retranslateTokens()">
+                  <option value="en">English (en)</option>
+                  <option value="hi">Hindi (hi)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="ctrl-lbl">Situation</label>
+                <select id="domainSelect" onchange="retranslateTokens()">
+                  <option value="General">General</option>
+                  <option value="Hospital">Hospital</option>
+                  <option value="Bank">Bank</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="ctrl-lbl">Signing Input</label>
+                <div class="seg-row">
+                  <button class="seg-btn" data-mode="Words" onclick="setMode('Words', this)">Words</button>
+                  <button class="seg-btn" data-mode="Alphabet" onclick="setMode('Alphabet', this)">Alphabet</button>
+                  <button class="seg-btn active" data-mode="Auto" onclick="setMode('Auto', this)">Auto</button>
+                </div>
+              </div>
+
+              <div class="autospeak-bar" id="autoSpeakBar" onclick="toggleAutoSpeak()">
+                <span id="autoSpeakLbl">🔊 Auto-Speak: ON</span>
+                <span>Toggle</span>
+              </div>
+
+              <div>
+                <label class="ctrl-lbl">Sensitivity</label>
+                <div class="seg-row">
+                  <button class="seg-btn" onclick="setSensitivity(0.65, this)">Low</button>
+                  <button class="seg-btn active" onclick="setSensitivity(0.50, this)">Medium</button>
+                  <button class="seg-btn" onclick="setSensitivity(0.35, this)">High</button>
+                </div>
+              </div>
+
+              <div class="demo-box">
+                <div style="font-size:0.78rem; font-weight:700; color:#93c5fd;">Test Real ONNX Model (No Camera Needed)</div>
+                <div class="demo-chips" id="demoChips"></div>
+              </div>
+            </div>
+
+            <div id="sideDir" class="hidden">
+              <input type="search" id="miniDirSearch" placeholder="Quick search sign..." oninput="renderMiniDir()" style="margin-bottom:8px;" />
+              <div class="mini-dir-list" id="miniDirList"></div>
+            </div>
+          </aside>
         </div>
 
-        <div class="card">
-          <h3 style="margin-top:0">Bilingual Phrase & Context Tester</h3>
-          <p class="meta">
-            Click 1 or 2 signs below to compose domain-aware English or Hindi phrases via <code>POST /api/translate</code>
-            and hear spoken output via your browser's speech engine.
-          </p>
-          <div class="chip-grid" id="quickSignChips"></div>
-          <div class="output-box" style="margin-top:16px">
-            <div style="font-weight:700; margin-bottom:6px">Model Summary (Untouched Session-Disjoint Test)</div>
-            <div class="meta">
-              • Dynamic Words (36 classes): <b>90.07%</b> mirrored accuracy · <b>0.30 ms</b> CPU ONNX<br>
-              • Static A–Z Letters (26 classes): <b>99.97%</b> validation accuracy<br>
-              • Zero raw video stored — only 153-dim landmark coordinates processed
+        <div class="output-dock">
+          <div class="dock-top">
+            <span id="dockState">Camera idle · Press Start Camera to begin</span>
+            <span id="dockTokens">Signs: —</span>
+          </div>
+          <div class="dock-main">
+            <div class="caption-text" id="captionLabel">Your translated sentence will appear here</div>
+            <div class="dock-btns">
+              <button class="dock-btn primary" onclick="speakCaption()">🔊 Speak</button>
+              <button class="dock-btn" onclick="addSpace()">␣ Space</button>
+              <button class="dock-btn" onclick="backspaceOutput()">⌫ Back</button>
+              <button class="dock-btn" onclick="clearOutput()">✕ Clear</button>
+              <button class="dock-btn" onclick="copyCaption()">📋 Copy</button>
             </div>
           </div>
+          <div class="recent-row" id="recentRow"><span>Recent:</span><span id="recentList">Recent phrases will appear here</span></div>
         </div>
       </section>
 
-      <section id="tab-directory" class="hidden">
-        <div class="card">
-          <div class="dir-toolbar">
-            <input type="search" id="dirSearch" placeholder="Search 62 signs or instructions..." oninput="renderDirectory()" style="flex:1; min-width:220px;" />
-            <select id="dirCat" onchange="renderDirectory()"></select>
-          </div>
-          <div class="dir-grid" id="dirGrid"></div>
+      <section id="view-directory" class="dir-page hidden">
+        <div class="dir-filters">
+          <input type="search" id="dirSearch" placeholder="Search 62 signs, A–Z letters, or instructions..." oninput="renderFullDir()" style="flex:1; min-width:220px;" />
+          <select id="dirModelFilter" onchange="renderFullDir()" style="width:170px;">
+            <option value="all">All Models (62)</option>
+            <option value="dynamic">Dynamic Words (36)</option>
+            <option value="static">Static A–Z (26)</option>
+          </select>
         </div>
+        <div class="dir-filters" id="dirCategoryBar"></div>
+        <div class="dir-grid" id="fullDirGrid"></div>
       </section>
-    </main>
+    </div>
 
     <script>
+      const HAND_EDGES = [
+        [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],[0,17]
+      ];
+      const POSE_INDICES = [0, 11, 12, 13, 14, 15, 16, 23, 24];
+
       let allEntries = [];
       let tokens = [];
+      let spelledLetters = [];
+      let history = [];
       let currentPhrase = "";
-      let stream = null;
-      let mpHandLandmarker = null;
-      let mpPoseLandmarker = null;
-      let frameBuffer = [];
-      let camLoopId = null;
-      let lastInferMs = 0;
+      let activeMode = "Auto";
+      let autoSpeak = true;
+      let threshold = 0.50;
+      let activeCat = "All";
 
-      function switchTab(tab, btn) {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      let camStream = null;
+      let rafId = null;
+      let mpHand = null;
+      let mpPose = null;
+      let lastVideoTs = 0;
+      let lastDetectTime = 0;
+      let frameBuffer = [];
+      let voteQueue = [];
+      let alphaVotes = [];
+      let lastEmittedLabel = "";
+      let lastEmitTs = 0;
+      let predictBusy = false;
+
+      // Offscreen canvases: 640x640 padded mirrored (exact match to Python capture+landmarks) + 128x128 crop
+      const sqCanvas = document.createElement("canvas");
+      sqCanvas.width = 640;
+      sqCanvas.height = 640;
+      const sqCtx = sqCanvas.getContext("2d", { willReadFrequently: true });
+
+      const mirCanvas = document.createElement("canvas");
+      mirCanvas.width = 640;
+      mirCanvas.height = 480;
+      const mirCtx = mirCanvas.getContext("2d", { willReadFrequently: true });
+
+      const cropCanvas = document.createElement("canvas");
+      cropCanvas.width = 128;
+      cropCanvas.height = 128;
+      const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
+
+      function openMainView(view) {
+        document.getElementById("view-live").classList.toggle("hidden", view !== "live");
+        document.getElementById("view-directory").classList.toggle("hidden", view !== "directory");
+        document.getElementById("navLiveBtn").classList.toggle("active", view === "live");
+        document.getElementById("navDirBtn").classList.toggle("active", view === "directory");
+      }
+
+      function switchSideTab(tab) {
+        document.getElementById("sideControls").classList.toggle("hidden", tab !== "controls");
+        document.getElementById("sideDir").classList.toggle("hidden", tab !== "directory");
+        document.getElementById("sideTabCtrl").classList.toggle("active", tab === "controls");
+        document.getElementById("sideTabDir").classList.toggle("active", tab === "directory");
+      }
+
+      function setMode(mode, btn) {
+        activeMode = mode;
+        voteQueue = [];
+        alphaVotes = [];
+        document.querySelectorAll(".seg-row button[data-mode]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        document.getElementById("tab-live").classList.toggle("hidden", tab !== "live");
-        document.getElementById("tab-directory").classList.toggle("hidden", tab !== "directory");
+      }
+
+      function setSensitivity(val, btn) {
+        threshold = val;
+        btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+
+      function toggleAutoSpeak() {
+        autoSpeak = !autoSpeak;
+        const bar = document.getElementById("autoSpeakBar");
+        bar.classList.toggle("off", !autoSpeak);
+        document.getElementById("autoSpeakLbl").textContent = autoSpeak ? "🔊 Auto-Speak: ON" : "🔇 Auto-Speak: OFF";
       }
 
       async function boot() {
-        const hRes = await fetch("/api/health");
-        const health = await hRes.json();
-        document.getElementById("appTitle").textContent = health.app_name || "SilentSpeak Web";
-        document.getElementById("domainSelect").value = health.default_domain || "General";
-        document.getElementById("langSelect").value = health.default_language || "en";
-        document.getElementById("healthBadge").textContent =
-          health.model_loaded ? `ONNX Ready · ${health.num_classes} Words + ${health.total_directory_signs} Directory` : "Model Error";
+        try {
+          const hRes = await fetch("/api/health");
+          const health = await hRes.json();
+          document.getElementById("appName").textContent = health.app_name || "SilentSpeak";
+          document.getElementById("domainSelect").value = health.default_domain || "General";
+          document.getElementById("langSelect").value = health.default_language || "en";
+          threshold = health.confidence_threshold || 0.50;
+          document.getElementById("topStatus").textContent =
+            `· ${health.model_loaded ? "Word ONNX + A–Z ONNX Loaded" : "Model Missing"} · ${health.total_directory_signs} Signs`;
 
-        const sRes = await fetch("/api/signs");
-        const sData = await sRes.json();
-        allEntries = sData.entries || [];
+          const demoWords = health.demo_words || [];
+          document.getElementById("demoChips").innerHTML = demoWords
+            .map(w => `<button class="chip-btn" onclick='runDemoWord(${JSON.stringify(w)})'>▶ ${w}</button>`)
+            .join("");
 
-        const catSel = document.getElementById("dirCat");
-        catSel.innerHTML = (sData.categories || ["All"]).map(c => `<option value="${c}">${c}</option>`).join("");
+          const sRes = await fetch("/api/signs");
+          const sData = await sRes.json();
+          allEntries = sData.entries || [];
+          const cats = sData.categories || ["All"];
+          document.getElementById("dirCategoryBar").innerHTML = cats
+            .map(c => `<button class="cat-pill ${c === activeCat ? "active" : ""}" onclick='pickCategory(${JSON.stringify(c)}, this)'>${c}</button>`)
+            .join("");
 
-        const chips = document.getElementById("quickSignChips");
-        chips.innerHTML = allEntries
-          .filter(e => e.model_type === "dynamic")
-          .map(e => `<button class="sign-chip" onclick='pickSign(${JSON.stringify(e.word)})'>${e.word}</button>`)
-          .join("");
-
-        renderDirectory();
+          renderMiniDir();
+          renderFullDir();
+        } catch (err) {
+          document.getElementById("topStatus").textContent = "· Backend error: " + err.message;
+        }
       }
 
-      async function pickSign(word) {
+      function pickCategory(cat, btn) {
+        activeCat = cat;
+        document.querySelectorAll(".cat-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderFullDir();
+      }
+
+      function renderMiniDir() {
+        const q = (document.getElementById("miniDirSearch").value || "").toLowerCase();
+        const items = allEntries.filter(e => !q || e.word.toLowerCase().includes(q));
+        document.getElementById("miniDirList").innerHTML = items.slice(0, 40).map(e => `
+          <div class="mini-dir-item" onclick='previewSignPhrase(${JSON.stringify(e)})'>
+            <img src="/${e.media}" alt="${e.display_name}" loading="lazy" />
+            <div>
+              <div style="font-weight:700; font-size:0.86rem;">${e.display_name}</div>
+              <div style="font-size:0.74rem; color:#94a3b8;">${e.category} · ${e.model_type}</div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function renderFullDir() {
+        const q = (document.getElementById("dirSearch").value || "").toLowerCase();
+        const mf = document.getElementById("dirModelFilter").value;
+        const list = allEntries.filter(e => {
+          const okCat = activeCat === "All" || e.category === activeCat;
+          const okModel = mf === "all" || e.model_type === mf;
+          const okQ = !q || e.word.toLowerCase().includes(q) || (e.instruction || "").toLowerCase().includes(q);
+          return okCat && okModel && okQ;
+        });
+        document.getElementById("fullDirGrid").innerHTML = list.map(e => `
+          <div class="sign-card">
+            <img src="/${e.media}" alt="${e.display_name}" loading="lazy" />
+            <div class="sign-card-body">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <b>${e.display_name}</b>
+                <span class="hud-pill" style="padding:2px 8px; font-size:0.72rem;">${e.category}</span>
+              </div>
+              <div style="font-size:0.79rem; color:#94a3b8; flex:1;">${e.instruction || ""}</div>
+              <button class="dock-btn" style="width:100%" onclick='previewSignPhrase(${JSON.stringify(e)})'>🔊 Hear Phrase</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      async function previewSignPhrase(entry) {
+        if (entry.model_type === "dynamic") {
+          await appendWordToken(entry.word, 1.0, true);
+        } else {
+          currentPhrase = entry.display_name || entry.word;
+          document.getElementById("captionLabel").textContent = currentPhrase;
+          speakCaption();
+        }
+      }
+
+      async function runDemoWord(word) {
+        document.getElementById("hudPred").textContent = `Running ONNX on '${word}' sample...`;
+        const dsRes = await fetch(`/api/demo_sample/${encodeURIComponent(word)}`);
+        const ds = await dsRes.json();
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sequence: ds.sequence,
+            domain: document.getElementById("domainSelect").value,
+            language: document.getElementById("langSelect").value,
+            mirror: true,
+            threshold,
+          }),
+        });
+        const pred = await res.json();
+        document.getElementById("hudPred").textContent =
+          `Predicted: ${pred.label} (${(pred.confidence * 100).toFixed(1)}%)`;
+        document.getElementById("hudStats").textContent =
+          `Top-3: ${(pred.top3 || []).map(x => `${x.label} ${(x.confidence*100).toFixed(0)}%`).join(" · ")} (${pred.latency_ms} ms)`;
+        await appendWordToken(pred.label, pred.confidence, true);
+      }
+
+      async function appendWordToken(word, conf, forceSpeak = false) {
         if (!tokens.length || tokens[tokens.length - 1] !== word) {
           tokens.push(word);
-          if (tokens.length > 6) tokens = tokens.slice(-6);
+          if (tokens.length > 8) tokens = tokens.slice(-8);
         }
-        await retranslate(true);
+        await retranslateTokens(forceSpeak || autoSpeak);
       }
 
-      async function retranslate(autoSpeak = false) {
-        document.getElementById("tokenTrail").textContent = "Signs: " + (tokens.length ? tokens.join(" -> ") : "—");
+      async function retranslateTokens(doSpeak = false) {
+        document.getElementById("dockTokens").textContent =
+          tokens.length ? `Signs: ${tokens.join(" → ")}` : (spelledLetters.length ? `Spelling: ${spelledLetters.join(" ")}` : "Signs: —");
         if (!tokens.length) return;
         const domain = document.getElementById("domainSelect").value;
         const language = document.getElementById("langSelect").value;
@@ -272,150 +667,329 @@
           body: JSON.stringify({ tokens, domain, language }),
         });
         const data = await res.json();
-        currentPhrase = data.phrase || "";
-        document.getElementById("captionOutput").textContent = currentPhrase;
-        if (autoSpeak) speakPhrase();
+        setCaption(data.phrase || "");
+        if (doSpeak) speakCaption();
       }
 
-      function clearTokens() {
+      function setCaption(text) {
+        currentPhrase = text;
+        document.getElementById("captionLabel").textContent = text || "Your translated sentence will appear here";
+        if (text && !history.includes(text)) {
+          history.unshift(text);
+          history = history.slice(0, 6);
+          document.getElementById("recentList").innerHTML = history
+            .map(h => `<button class="chip-btn" onclick='recallSentence(${JSON.stringify(h)})'>${h}</button>`)
+            .join("");
+        }
+      }
+
+      function recallSentence(txt) {
+        setCaption(txt);
+        speakCaption();
+      }
+
+      function addSpace() {
+        spelledLetters.push(" ");
+        setCaption(spelledLetters.join(""));
+      }
+
+      function backspaceOutput() {
+        if (spelledLetters.length) {
+          spelledLetters.pop();
+          setCaption(spelledLetters.join(""));
+        } else if (tokens.length) {
+          tokens.pop();
+          retranslateTokens(false);
+        }
+      }
+
+      function clearOutput() {
         tokens = [];
+        spelledLetters = [];
         currentPhrase = "";
-        document.getElementById("tokenTrail").textContent = "Signs: —";
-        document.getElementById("captionOutput").textContent = "Select a sign or enable camera to translate";
+        document.getElementById("dockTokens").textContent = "Signs: —";
+        document.getElementById("captionLabel").textContent = "Your translated sentence will appear here";
       }
 
-      function speakPhrase() {
+      function copyCaption() {
+        if (currentPhrase && navigator.clipboard) navigator.clipboard.writeText(currentPhrase);
+      }
+
+      function speakCaption() {
         if (!currentPhrase || !("speechSynthesis" in window)) return;
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(currentPhrase);
-        u.lang = document.getElementById("langSelect").value === "hi" ? "hi-IN" : "en-US";
-        window.speechSynthesis.speak(u);
-      }
-
-      function renderDirectory() {
-        const q = (document.getElementById("dirSearch").value || "").toLowerCase();
-        const cat = document.getElementById("dirCat").value || "All";
-        const filtered = allEntries.filter(e => {
-          const matchCat = cat === "All" || e.category === cat;
-          const matchQ = !q || e.word.toLowerCase().includes(q) || (e.instruction || "").toLowerCase().includes(q);
-          return matchCat && matchQ;
-        });
-        const grid = document.getElementById("dirGrid");
-        grid.innerHTML = filtered.map(e => `
-          <div class="sign-card">
-            <img src="/${e.media}" alt="${e.display_name}" loading="lazy" />
-            <div class="sign-card-body">
-              <div class="sign-title">
-                <span>${e.display_name}</span>
-                <span class="badge">${e.category}</span>
-              </div>
-              <div class="meta">${e.instruction || ""}</div>
-              <button class="btn btn-secondary" style="margin-top:auto" onclick='speakItem(${JSON.stringify(e)})'>Hear Phrase</button>
-            </div>
-          </div>
-        `).join("");
-      }
-
-      function speakItem(entry) {
-        const lang = document.getElementById("langSelect").value;
-        const text = lang === "hi" ? (entry.phrase_hi || entry.display_name) : (entry.phrase_en || entry.display_name);
-        currentPhrase = text;
-        document.getElementById("captionOutput").textContent = text;
-        speakPhrase();
-      }
-
-      async function toggleCamera() {
-        const video = document.getElementById("webcam");
-        const status = document.getElementById("camStatus");
-        const btn = document.getElementById("camBtn");
-        if (stream) {
-          if (camLoopId) cancelAnimationFrame(camLoopId);
-          stream.getTracks().forEach(t => t.stop());
-          stream = null;
-          video.style.display = "none";
-          status.style.display = "block";
-          btn.textContent = "Start Camera";
-          return;
-        }
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
-          video.srcObject = stream;
-          video.style.display = "block";
-          status.style.display = "none";
-          btn.textContent = "Stop Camera";
-          await initBrowserMediaPipe();
-          frameBuffer = [];
-          pumpCamera(video);
-        } catch (err) {
-          status.textContent = "Camera unavailable: " + err.message;
-        }
+        const utt = new SpeechSynthesisUtterance(currentPhrase);
+        utt.lang = document.getElementById("langSelect").value === "hi" ? "hi-IN" : "en-US";
+        window.speechSynthesis.speak(utt);
       }
 
       async function initBrowserMediaPipe() {
-        if (mpHandLandmarker && mpPoseLandmarker) return;
-        const visionMod = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
-        const fileset = await visionMod.FilesetResolver.forVisionTasks(
+        if (mpHand && mpPose) return;
+        document.getElementById("hudPred").textContent = "Loading MediaPipe vision models...";
+        const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+        const fileset = await vision.FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
         );
-        mpHandLandmarker = await visionMod.HandLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
+        mpHand = await vision.HandLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          },
           runningMode: "VIDEO",
           numHands: 2,
+          minHandDetectionConfidence: 0.45,
+          minHandPresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
         });
-        mpPoseLandmarker = await visionMod.PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task" },
+        mpPose = await vision.PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          },
           runningMode: "VIDEO",
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
         });
       }
 
-      async function pumpCamera(video) {
-        if (!stream) return;
-        const now = performance.now();
-        if (video.readyState >= 2 && mpHandLandmarker && mpPoseLandmarker && now - lastInferMs >= 66) {
-          lastInferMs = now;
-          const poseRes = mpPoseLandmarker.detectForVideo(video, now);
-          const handRes = mpHandLandmarker.detectForVideo(video, now);
-          const vec = new Array(153).fill(0);
-          const poseIdx = [0, 11, 12, 13, 14, 15, 16, 23, 24];
-          if (poseRes.landmarks && poseRes.landmarks[0]) {
-            poseIdx.forEach((pi, outIdx) => {
-              const pt = poseRes.landmarks[0][pi];
-              if (pt) { vec[outIdx * 3] = pt.x; vec[outIdx * 3 + 1] = pt.y; vec[outIdx * 3 + 2] = pt.z || 0; }
-            });
+      async function toggleCamera() {
+        const video = document.getElementById("webcamVideo");
+        const canvas = document.getElementById("previewCanvas");
+        const overlay = document.getElementById("idleOverlay");
+        const btn = document.getElementById("camToggleBtn");
+        if (camStream) {
+          if (rafId) cancelAnimationFrame(rafId);
+          camStream.getTracks().forEach(t => t.stop());
+          camStream = null;
+          canvas.style.display = "none";
+          overlay.style.display = "block";
+          btn.textContent = "▶ Start Camera";
+          btn.classList.remove("btn-danger");
+          document.getElementById("dockState").textContent = "Camera idle · Press Start Camera to begin";
+          document.getElementById("hudPred").textContent = "Idle · Ready";
+          return;
+        }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+          video.srcObject = camStream;
+          await video.play();
+          overlay.style.display = "none";
+          canvas.style.display = "block";
+          btn.textContent = "■ Stop Camera";
+          btn.classList.add("btn-danger");
+          document.getElementById("dockState").textContent = "Initializing MediaPipe tracker...";
+          await initBrowserMediaPipe();
+          frameBuffer = [];
+          voteQueue = [];
+          alphaVotes = [];
+          document.getElementById("dockState").textContent = "Camera Live · Show your hands cleanly";
+          document.getElementById("hudPred").textContent = "Listening...";
+          rafId = requestAnimationFrame(cameraTick);
+        } catch (err) {
+          document.getElementById("hudPred").textContent = "Error: " + err.message;
+          document.getElementById("dockState").textContent = "Camera/MediaPipe error: " + err.message;
+        }
+      }
+
+      function drawSkeleton(ctx, poseUnpadded, lhLms, rhLms) {
+        if (poseUnpadded.length) {
+          ctx.fillStyle = "#38bdf8";
+          for (const p of poseUnpadded) {
+            if (!p) continue;
+            ctx.beginPath();
+            ctx.arc(p.x * 640, p.y * 480, 4, 0, Math.PI * 2);
+            ctx.fill();
           }
-          if (handRes.landmarks && handRes.handednesses) {
-            handRes.landmarks.forEach((lms, i) => {
-              const side = (handRes.handednesses[i]?.[0]?.categoryName || "").toLowerCase();
-              const offset = side === "left" ? 27 : 90;
-              lms.forEach((pt, k) => {
-                if (k < 21) { vec[offset + k * 3] = pt.x; vec[offset + k * 3 + 1] = pt.y; vec[offset + k * 3 + 2] = pt.z || 0; }
-              });
-            });
+        }
+        for (const [hand, col] of [[lhLms, "#22d3ee"], [rhLms, "#4ade80"]]) {
+          if (!hand) continue;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2;
+          for (const [a, b] of HAND_EDGES) {
+            ctx.beginPath();
+            ctx.moveTo(hand[a].x * 640, hand[a].y * 480);
+            ctx.lineTo(hand[b].x * 640, hand[b].y * 480);
+            ctx.stroke();
           }
-          frameBuffer.push(vec);
-          if (frameBuffer.length > 30) frameBuffer.shift();
-          if (frameBuffer.length === 30) {
-            const r = await fetch("/api/predict", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                sequence: frameBuffer,
-                domain: document.getElementById("domainSelect").value,
-                language: document.getElementById("langSelect").value,
-              }),
-            });
-            const pred = await r.json();
-            document.getElementById("inferMeta").textContent =
-              `Live: ${pred.label} (${(pred.confidence * 100).toFixed(1)}%) · ${pred.latency_ms} ms` +
-              (pred.gated_idle ? " [idle]" : "");
-            if (pred.confident && pred.phrase && pred.phrase !== currentPhrase) {
-              currentPhrase = pred.phrase;
-              document.getElementById("captionOutput").textContent = currentPhrase;
-              speakPhrase();
+          ctx.fillStyle = col;
+          for (const pt of hand) {
+            ctx.beginPath();
+            ctx.arc(pt.x * 640, pt.y * 480, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      function bytesToBase64(uint8Arr) {
+        let bin = "";
+        for (let i = 0; i < uint8Arr.length; i += 0x8000) {
+          bin += String.fromCharCode(...uint8Arr.subarray(i, i + 0x8000));
+        }
+        return btoa(bin);
+      }
+
+      async function cameraTick() {
+        if (!camStream) return;
+        const video = document.getElementById("webcamVideo");
+        const canvas = document.getElementById("previewCanvas");
+        const ctx = canvas.getContext("2d");
+
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          // Draw horizontally mirrored frame to previewCanvas & mirCanvas (matches desktop flip_horizontal=true)
+          mirCtx.save();
+          mirCtx.translate(640, 0);
+          mirCtx.scale(-1, 1);
+          mirCtx.drawImage(video, 0, 0, 640, 480);
+          mirCtx.restore();
+          ctx.drawImage(mirCanvas, 0, 0, 640, 480);
+
+          const perfNow = performance.now();
+          if (mpHand && mpPose && perfNow - lastDetectTime >= 45) {
+            lastDetectTime = perfNow;
+            try {
+              // Pad mirrored 640x480 to square 640x640 black-bordered RGB exactly like landmarks.pad_to_square_rgb
+              sqCtx.fillStyle = "#000000";
+              sqCtx.fillRect(0, 0, 640, 640);
+              sqCtx.drawImage(mirCanvas, 0, 80, 640, 480);
+
+              const ts = Math.max(lastVideoTs + 1, Math.floor(perfNow));
+              lastVideoTs = ts;
+
+              const poseRes = mpPose.detectForVideo(sqCanvas, ts);
+              const handRes = mpHand.detectForVideo(sqCanvas, ts);
+
+              const poseRaw = (poseRes.landmarks && poseRes.landmarks[0]) ? poseRes.landmarks[0] : null;
+              const poseUpper = [];
+              const vec = new Array(153).fill(0);
+              if (poseRaw) {
+                POSE_INDICES.forEach((pi, outIdx) => {
+                  const pt = poseRaw[pi];
+                  if (pt) {
+                    const ux = pt.x;
+                    const uy = (pt.y * 640 - 80) / 480;
+                    const uz = (pt.z || 0) * (640 / 480);
+                    poseUpper[outIdx] = { x: ux, y: uy, z: uz };
+                    vec[outIdx * 3] = ux;
+                    vec[outIdx * 3 + 1] = uy;
+                    vec[outIdx * 3 + 2] = uz;
+                  }
+                });
+              }
+
+              // Unpad detected hands and assign Left (idx 5 wrist in poseUpper) vs Right (idx 6 wrist) accurately
+              const unpaddedHands = (handRes.landmarks || []).map((lms, i) => ({
+                label: (handRes.handednesses?.[i]?.[0]?.categoryName || "").toLowerCase(),
+                lms: lms.map(pt => ({ x: pt.x, y: (pt.y * 640 - 80) / 480, z: (pt.z || 0) * (640 / 480) })),
+              }));
+
+              let lhLms = null;
+              let rhLms = null;
+              if (poseUpper[5] && poseUpper[6] && unpaddedHands.length) {
+                for (const h of unpaddedHands) {
+                  const w = h.lms[0];
+                  const dL = Math.hypot(w.x - poseUpper[5].x, w.y - poseUpper[5].y);
+                  const dR = Math.hypot(w.x - poseUpper[6].x, w.y - poseUpper[6].y);
+                  if (dL < dR && !lhLms) lhLms = h.lms;
+                  else if (!rhLms) rhLms = h.lms;
+                  else if (!lhLms) lhLms = h.lms;
+                }
+              } else {
+                for (const h of unpaddedHands) {
+                  // On mirrored frames, MediaPipe HandLandmarker handedness matches visual side
+                  if (h.label === "left" && !lhLms) lhLms = h.lms;
+                  else if (!rhLms) rhLms = h.lms;
+                }
+              }
+
+              if (lhLms) {
+                lhLms.forEach((p, k) => { if (k < 21) { vec[27 + k * 3] = p.x; vec[27 + k * 3 + 1] = p.y; vec[27 + k * 3 + 2] = p.z; } });
+              }
+              if (rhLms) {
+                rhLms.forEach((p, k) => { if (k < 21) { vec[90 + k * 3] = p.x; vec[90 + k * 3 + 1] = p.y; vec[90 + k * 3 + 2] = p.z; } });
+              }
+
+              drawSkeleton(ctx, poseUpper, lhLms, rhLms);
+
+              if (activeMode === "Alphabet") {
+                const hand = rhLms || lhLms;
+                if (hand && !predictBusy) {
+                  predictBusy = true;
+                  const xs = hand.map(p => p.x * 640), ys = hand.map(p => p.y * 480);
+                  const xMin = Math.min(...xs), xMax = Math.max(...xs), yMin = Math.min(...ys), yMax = Math.max(...ys);
+                  const box = Math.max(xMax - xMin, yMax - yMin, 24);
+                  const cx = 0.5 * (xMin + xMax), cy = 0.5 * (yMin + yMax);
+                  const half = 0.5 * box * 1.56;
+                  const x1 = Math.max(0, Math.floor(cx - half)), y1 = Math.max(0, Math.floor(cy - half));
+                  const x2 = Math.min(640, Math.ceil(cx + half)), y2 = Math.min(480, Math.ceil(cy + half));
+                  if (x2 - x1 >= 16 && y2 - y1 >= 16) {
+                    cropCtx.drawImage(mirCanvas, x1, y1, x2 - x1, y2 - y1, 0, 0, 128, 128);
+                    const rgba = cropCtx.getImageData(0, 0, 128, 128).data;
+                    const rgb = new Uint8Array(128 * 128 * 3);
+                    for (let p = 0, q = 0; p < rgba.length; p += 4, q += 3) {
+                      rgb[q] = rgba[p]; rgb[q + 1] = rgba[p + 1]; rgb[q + 2] = rgba[p + 2];
+                    }
+                    fetch("/api/predict_alphabet", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ rgb_b64: bytesToBase64(rgb) }),
+                    }).then(r => r.json()).then(res => {
+                      document.getElementById("hudPred").textContent = `Letter: ${res.letter} (${(res.confidence * 100).toFixed(0)}%)`;
+                      document.getElementById("hudStats").textContent = `A–Z ONNX · ${res.latency_ms} ms`;
+                      if (res.confidence >= Math.max(0.60, threshold)) {
+                        alphaVotes.push(res.letter);
+                        if (alphaVotes.length > 5) alphaVotes.shift();
+                        const hits = alphaVotes.filter(l => l === res.letter).length;
+                        if (hits >= 3 && (res.letter !== lastEmittedLabel || Date.now() - lastEmitTs > 1400)) {
+                          lastEmittedLabel = res.letter;
+                          lastEmitTs = Date.now();
+                          spelledLetters.push(res.letter);
+                          document.getElementById("dockTokens").textContent = `Spelling: ${spelledLetters.join(" ")}`;
+                          setCaption(spelledLetters.join(""));
+                        }
+                      }
+                    }).finally(() => { predictBusy = false; });
+                  } else {
+                    predictBusy = false;
+                  }
+                }
+              } else {
+                frameBuffer.push(vec);
+                if (frameBuffer.length > 30) frameBuffer.shift();
+                if (frameBuffer.length === 30 && (lhLms || rhLms) && !predictBusy) {
+                  predictBusy = true;
+                  fetch("/api/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      sequence: frameBuffer,
+                      domain: document.getElementById("domainSelect").value,
+                      language: document.getElementById("langSelect").value,
+                      mirror: false,
+                      threshold,
+                    }),
+                  }).then(r => r.json()).then(pred => {
+                    document.getElementById("hudPred").textContent =
+                      pred.gated_idle ? "Listening..." : `${pred.label} (${(pred.confidence * 100).toFixed(0)}%)`;
+                    document.getElementById("hudStats").textContent =
+                      `ONNX ${pred.latency_ms} ms · ${(pred.top3 || []).map(x => `${x.label} ${(x.confidence*100).toFixed(0)}%`).join(" · ")}`;
+                    if (pred.confident) {
+                      voteQueue.push(pred.label);
+                      if (voteQueue.length > 4) voteQueue.shift();
+                      const count = voteQueue.filter(l => l === pred.label).length;
+                      if (count >= 2 && (pred.label !== lastEmittedLabel || Date.now() - lastEmitTs > 1800)) {
+                        lastEmittedLabel = pred.label;
+                        lastEmitTs = Date.now();
+                        appendWordToken(pred.label, pred.confidence, autoSpeak);
+                      }
+                    }
+                  }).finally(() => { predictBusy = false; });
+                }
+              }
+            } catch (err) {
+              document.getElementById("hudPred").textContent = "Track err: " + err.message;
             }
           }
         }
-        camLoopId = requestAnimationFrame(() => pumpCamera(video));
+        rafId = requestAnimationFrame(cameraTick);
       }
 
       boot();
