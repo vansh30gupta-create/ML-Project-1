@@ -4,7 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SilentSpeak — Real-Time Sign Language Translator</title>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic@0.5.1675471629/holistic.js" crossorigin="anonymous"></script>
     <style>
       :root {
         --bg: #0b1120;
@@ -537,8 +536,9 @@
       let camStream = null;
       let rafId = null;
       let holistic = null;
-      let holisticBusy = false;
+      let holisticLoading = null;
       let lastHolisticTs = 0;
+      let lastHolisticTsInt = 0;
       let frameBuffer = [];
       let probHistory = [];
       let alphaVotes = [];
@@ -1015,68 +1015,140 @@
       function copyCaption() { if (currentPhrase && navigator.clipboard) navigator.clipboard.writeText(currentPhrase); }
 
       async function initHolistic() {
-        if (holistic) return;
-        if (typeof Holistic === "undefined") {
-          throw new Error("MediaPipe Holistic script blocked or failed to load from CDN.");
-        }
-        holistic = new Holistic({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic@0.5.1675471629/${file}`,
-        });
-        holistic.setOptions({
-          modelComplexity: 1,
-          smoothLandmarks: true,
-          minDetectionConfidence: 0.45,
-          minTrackingConfidence: 0.45,
-        });
-        holistic.onResults(onHolisticResults);
+        if (holistic) return holistic;
+        if (holisticLoading) return holisticLoading;
+        holisticLoading = (async () => {
+          let mp;
+          for (const url of [
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/vision_bundle.mjs",
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs",
+          ]) {
+            try { mp = await import(url); if (mp?.HolisticLandmarker) break; } catch {}
+          }
+          if (!mp?.FilesetResolver || !mp?.HolisticLandmarker) {
+            throw new Error("MediaPipe HolisticLandmarker module failed to load from CDN.");
+          }
+          const vision = await mp.FilesetResolver.forVisionTasks(
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm"
+          );
+          const baseOpts = {
+            modelAssetPath: "/artifacts/holistic_landmarker.task",
+          };
+          const commonOpts = {
+            runningMode: "VIDEO",
+            minFaceDetectionConfidence: 0.45,
+            minFaceLandmarksConfidence: 0.45,
+            minPoseDetectionConfidence: 0.45,
+            minPoseLandmarksConfidence: 0.45,
+            minHandLandmarksConfidence: 0.45,
+          };
+          try {
+            holistic = await mp.HolisticLandmarker.createFromOptions(vision, {
+              baseOptions: { ...baseOpts, delegate: "GPU" },
+              ...commonOpts,
+            });
+          } catch {
+            holistic = await mp.HolisticLandmarker.createFromOptions(vision, {
+              baseOptions: { ...baseOpts, delegate: "CPU" },
+              ...commonOpts,
+            });
+          }
+          return holistic;
+        })();
+        return holisticLoading;
       }
 
-      function onHolisticResults(res) {
-        holisticBusy = false;
-        const canvas = document.getElementById("previewCanvas");
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(mirCanvas, 0, 0, 640, 480);
+      function unwrapLandmarks(val) {
+        if (!Array.isArray(val) || !val.length) return null;
+        return Array.isArray(val[0]) ? (val[0].length ? val[0] : null) : val;
+      }
 
-        const poseRaw = res.poseLandmarks || null;
+      function prepareSquareFrame(srcEl, srcW, srcH, shouldMirror) {
+        const vw = Math.max(1, srcW || 640);
+        const vh = Math.max(1, srcH || 480);
+        if (mirCanvas.width !== vw || mirCanvas.height !== vh) {
+          mirCanvas.width = vw;
+          mirCanvas.height = vh;
+        }
+        mirCtx.save();
+        mirCtx.clearRect(0, 0, vw, vh);
+        if (shouldMirror) { mirCtx.translate(vw, 0); mirCtx.scale(-1, 1); }
+        mirCtx.drawImage(srcEl, 0, 0, vw, vh);
+        mirCtx.restore();
+
+        const sqSide = 640;
+        const scale = sqSide / Math.max(vw, vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        const padLeft = (sqSide - dw) * 0.5;
+        const padTop = (sqSide - dh) * 0.5;
+        sqCtx.fillStyle = "#000000";
+        sqCtx.fillRect(0, 0, sqSide, sqSide);
+        sqCtx.drawImage(mirCanvas, 0, 0, vw, vh, padLeft, padTop, dw, dh);
+        return { vw, vh, sqSide, dw, dh, padLeft, padTop, zScale: sqSide / Math.max(1, dw) };
+      }
+
+      function extractRawVectorFromResult(res, geom) {
+        const { sqSide, dw, dh, padLeft, padTop, zScale } = geom;
+        const unpadPt = (p) => ({
+          x: (p.x * sqSide - padLeft) / Math.max(1, dw),
+          y: (p.y * sqSide - padTop) / Math.max(1, dh),
+          z: (p.z || 0) * zScale,
+        });
+        const unpadHand = (lms) => lms ? lms.map(unpadPt) : null;
+
+        const poseRaw = unwrapLandmarks(res?.poseLandmarks);
         const vec = new Array(153).fill(0);
         const poseUpper = [];
-        if (poseRaw && poseRaw.length >= 13) {
+        if (poseRaw && poseRaw.length >= 25) {
           POSE_INDICES.forEach((pi, i) => {
             const p = poseRaw[pi];
             if (p) {
-              const ux = p.x, uy = (p.y * 640 - 80) / 480, uz = (p.z || 0) * (640 / 480);
-              poseUpper[i] = { x: ux, y: uy, z: uz };
-              vec[i * 3] = ux; vec[i * 3 + 1] = uy; vec[i * 3 + 2] = uz;
+              const up = unpadPt(p);
+              poseUpper[i] = up;
+              vec[i * 3] = up.x; vec[i * 3 + 1] = up.y; vec[i * 3 + 2] = up.z;
             }
           });
         }
-        const unpadHand = (lms) => lms ? lms.map(p => ({ x: p.x, y: (p.y * 640 - 80) / 480, z: (p.z || 0) * (640 / 480) })) : null;
-        const lh = unpadHand(res.leftHandLandmarks);
-        const rh = unpadHand(res.rightHandLandmarks);
+        const lh = unpadHand(unwrapLandmarks(res?.leftHandLandmarks));
+        const rh = unpadHand(unwrapLandmarks(res?.rightHandLandmarks));
         if (lh) lh.forEach((p, k) => { if (k < 21) { vec[27 + k * 3] = p.x; vec[27 + k * 3 + 1] = p.y; vec[27 + k * 3 + 2] = p.z; } });
         if (rh) rh.forEach((p, k) => { if (k < 21) { vec[90 + k * 3] = p.x; vec[90 + k * 3 + 1] = p.y; vec[90 + k * 3 + 2] = p.z; } });
 
-        // Lip open ratio check for Hands + lips mode
-        if (res.faceLandmarks && res.faceLandmarks.length > 291) {
-          const fl = res.faceLandmarks;
-          const mw = Math.hypot(fl[291].x - fl[61].x, fl[291].y - fl[61].y);
-          const mh = Math.hypot(fl[14].x - fl[13].x, fl[14].y - fl[13].y);
+        const faceRaw = unwrapLandmarks(res?.faceLandmarks);
+        if (faceRaw && faceRaw.length > 291) {
+          const mw = Math.hypot(faceRaw[291].x - faceRaw[61].x, faceRaw[291].y - faceRaw[61].y);
+          const mh = Math.hypot(faceRaw[14].x - faceRaw[13].x, faceRaw[14].y - faceRaw[13].y);
           lipArticulating = mw > 1e-4 && (mh / mw) > 0.20;
         } else {
           lipArticulating = false;
         }
+        return { vec, poseUpper, lh, rh };
+      }
+
+      function onHolisticResults(res, geom) {
+        const canvas = document.getElementById("previewCanvas");
+        if (canvas.width !== geom.vw || canvas.height !== geom.vh) {
+          canvas.width = geom.vw;
+          canvas.height = geom.vh;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(mirCanvas, 0, 0, geom.vw, geom.vh);
+
+        const { vec, poseUpper, lh, rh } = extractRawVectorFromResult(res, geom);
+        const W = canvas.width, H = canvas.height;
 
         // Draw crisp skeleton on preview
         ctx.fillStyle = "#38bdf8";
-        poseUpper.forEach(p => { if (p) { ctx.beginPath(); ctx.arc(p.x * 640, p.y * 480, 4, 0, Math.PI * 2); ctx.fill(); } });
+        poseUpper.forEach(p => { if (p) { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, 4, 0, Math.PI * 2); ctx.fill(); } });
         for (const [hand, col] of [[lh, "#22d3ee"], [rh, "#4ade80"]]) {
           if (!hand) continue;
           ctx.strokeStyle = col; ctx.lineWidth = 2;
           for (const [a, b] of HAND_EDGES) {
-            ctx.beginPath(); ctx.moveTo(hand[a].x * 640, hand[a].y * 480); ctx.lineTo(hand[b].x * 640, hand[b].y * 480); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(hand[a].x * W, hand[a].y * H); ctx.lineTo(hand[b].x * W, hand[b].y * H); ctx.stroke();
           }
           ctx.fillStyle = col;
-          hand.forEach(p => { ctx.beginPath(); ctx.arc(p.x * 640, p.y * 480, 3, 0, Math.PI * 2); ctx.fill(); });
+          hand.forEach(p => { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, 3, 0, Math.PI * 2); ctx.fill(); });
         }
 
         // Admin custom recording capture
@@ -1108,12 +1180,12 @@
           const hand = rh || lh;
           if (hand && !predictBusy) {
             predictBusy = true;
-            const xs = hand.map(p => p.x * 640), ys = hand.map(p => p.y * 480);
+            const xs = hand.map(p => p.x * W), ys = hand.map(p => p.y * H);
             const box = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 24);
             const cx = 0.5 * (Math.min(...xs) + Math.max(...xs)), cy = 0.5 * (Math.min(...ys) + Math.max(...ys));
             const half = 0.5 * box * 1.56;
             const x1 = Math.max(0, Math.floor(cx - half)), y1 = Math.max(0, Math.floor(cy - half));
-            const x2 = Math.min(640, Math.ceil(cx + half)), y2 = Math.min(480, Math.ceil(cy + half));
+            const x2 = Math.min(W, Math.ceil(cx + half)), y2 = Math.min(H, Math.ceil(cy + half));
             if (x2 - x1 >= 16 && y2 - y1 >= 16) {
               cropCtx.drawImage(mirCanvas, x1, y1, x2 - x1, y2 - y1, 0, 0, 128, 128);
               const rgba = cropCtx.getImageData(0, 0, 128, 128).data;
@@ -1195,12 +1267,14 @@
               const sLbl = pred.classes[bestI];
               const sConf = avg[bestI];
               const margin = sConf - avg[secondI];
-              document.getElementById("hudPred").textContent = `${sLbl} (${(sConf * 100).toFixed(0)}%)`;
+              document.getElementById("hudPred").textContent =
+                sConf >= 0.35 ? `${sLbl} (${(sConf * 100).toFixed(0)}%)` : `Listening...`;
               document.getElementById("hudStats").textContent =
                 `ONNX ${pred.latency_ms} ms · ${(pred.top3 || []).map(x => `${x.label} ${(x.confidence*100).toFixed(0)}%`).join(" · ")}`;
-              if ((sConf >= threshold && margin >= 0.08 && probHistory.length >= 2) || (pred.confident && pred.label !== sLbl)) {
-                const chosen = pred.confident && pred.confidence > sConf ? pred.label : sLbl;
-                const chosenConf = Math.max(sConf, pred.confidence || 0);
+              const isCustomWin = pred.label && !pred.classes.includes(pred.label) && pred.confident;
+              if (isCustomWin || (sConf >= threshold && margin >= 0.08 && probHistory.length >= 2)) {
+                const chosen = isCustomWin ? pred.label : sLbl;
+                const chosenConf = isCustomWin ? pred.confidence : sConf;
                 if (chosen !== lastEmittedLabel || Date.now() - lastEmitTs > 1800) {
                   lastEmittedLabel = chosen; lastEmitTs = Date.now();
                   appendWordToken(chosen, chosenConf, autoSpeak);
@@ -1266,22 +1340,17 @@
           while (fpsTicks.length && now - fpsTicks[0] > 1000) fpsTicks.shift();
           document.getElementById("admFps").textContent = fpsTicks.length.toFixed(1);
 
-          const shouldMirror = prefs.mirror !== false;
-          mirCtx.save();
-          if (shouldMirror) { mirCtx.translate(640, 0); mirCtx.scale(-1, 1); }
-          mirCtx.drawImage(video, 0, 0, 640, 480);
-          mirCtx.restore();
-
-          if (holistic && !holisticBusy && now - lastHolisticTs >= 45) {
+          if (holistic && now - lastHolisticTs >= 40) {
             lastHolisticTs = now;
-            holisticBusy = true;
-            sqCtx.fillStyle = "#000000";
-            sqCtx.fillRect(0, 0, 640, 640);
-            sqCtx.drawImage(mirCanvas, 0, 80, 640, 480);
-            holistic.send({ image: sqCanvas }).catch(err => {
-              holisticBusy = false;
-              document.getElementById("hudPred").textContent = "Holistic err: " + err.message;
-            });
+            try {
+              const geom = prepareSquareFrame(video, video.videoWidth, video.videoHeight, prefs.mirror !== false);
+              const tsInt = Math.max(lastHolisticTsInt + 1, Math.round(now));
+              lastHolisticTsInt = tsInt;
+              const hRes = holistic.detectForVideo(sqCanvas, tsInt);
+              onHolisticResults(hRes, geom);
+            } catch (err) {
+              document.getElementById("hudPred").textContent = "Holistic err: " + (err?.message || err);
+            }
           }
         }
         rafId = requestAnimationFrame(cameraTick);

@@ -145,6 +145,11 @@ def serve_media(filename: str):
     return send_from_directory(str(MEDIA_DIR), filename)
 
 
+@app.route("/artifacts/holistic_landmarker.task", methods=["GET"])
+def serve_holistic_model():
+    return send_from_directory(str(ARTIFACTS_DIR), "holistic_landmarker.task", max_age=86400)
+
+
 @app.route("/api/health", methods=["GET"])
 def api_health():
     return jsonify(
