@@ -43,10 +43,21 @@ def _enumerate_local_cameras() -> List[Tuple[str, int]]:
 
 
 def _enumerate_local_voices() -> List[str]:
-    """Safely list offline Windows SAPI5 voices installed on this machine."""
+    """Safely list offline Windows OneCore & SAPI5 voices installed on this machine."""
     voices = ["Auto (Match Active Language)"]
     try:
         import win32com.client
+
+        try:
+            cat = win32com.client.Dispatch("SAPI.SpObjectTokenCategory")
+            cat.SetId(r"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices", False)
+            onecore = cat.EnumerateTokens()
+            for i in range(onecore.Count):
+                desc = str(onecore.Item(i).GetDescription()).strip()
+                if desc and desc not in voices:
+                    voices.append(desc)
+        except Exception:
+            pass
 
         sp = win32com.client.Dispatch("SAPI.SpVoice")
         coll = sp.GetVoices()

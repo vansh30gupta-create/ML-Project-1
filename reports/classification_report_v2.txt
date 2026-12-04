@@ -6,7 +6,7 @@ Old Model (silentspeak.onnx)  | Mirrored Test:   Acc=29.79%, MacroF1=23.78%, Zer
 New Model (silentspeak_v2)    | Train=99.69%, Val=84.06% (MirVal=83.33%)
 New Model (silentspeak_v2)    | Unmirrored Test: Acc=86.52%, MacroF1=84.00%, ZeroClasses=['Alright']
 New Model (silentspeak_v2)    | Mirrored Test:   Acc=90.07%, MacroF1=87.78%, ZeroClasses=['Restaurant', 'she']
-Latency: old=0.38 ms | new=0.35 ms
+Latency: old=0.38 ms | new=0.30 ms
 
 --- Top 10 Confused Pairs (New Model, Unmirrored Test) ---
   Alright -> we: 4

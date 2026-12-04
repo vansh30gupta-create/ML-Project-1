@@ -733,6 +733,7 @@ class SilentSpeakWindow(QMainWindow):
         self._last_recorded_clip: Optional[tuple[str, str]] = None
 
         # Apply persisted voice & camera preferences to backend config/TTS
+        self.tts.set_language(self.sentence_builder.language)
         self.tts.set_rate(self._user_settings.tts_rate)
         self.tts.set_volume(self._user_settings.tts_volume / 100.0)
         self.tts.set_voice(self._user_settings.tts_voice)
@@ -837,7 +838,12 @@ class SilentSpeakWindow(QMainWindow):
 
     def _speak_directory_word(self, word: str) -> None:
         self.tts.set_language(self.sentence_builder.language)
-        self.tts.speak(word, force=True)
+        spoken = (
+            self.sentence_builder.get_phrase_for_gesture(word)
+            if self.sentence_builder.language == "hi"
+            else word
+        )
+        self.tts.speak(spoken, force=True)
 
     def _build_settings_tab(self) -> SettingsPage:
         page = SettingsPage(
@@ -1856,7 +1862,12 @@ class SilentSpeakWindow(QMainWindow):
     def _test_voice(self) -> None:
         # CONNECTS TO EXISTING BACKEND: self.tts.speak
         self.tts.set_language(self.sentence_builder.language)
-        self.tts.speak("Hello, SilentSpeak offline voice is ready.", force=True)
+        msg = (
+            "नमस्ते, साइलेंटस्पीक ऑफलाइन आवाज़ तैयार है।"
+            if self.sentence_builder.language == "hi"
+            else "Hello, SilentSpeak offline voice is ready."
+        )
+        self.tts.speak(msg, force=True)
 
     def _on_camera_index_changed(self, cam_idx: int) -> None:
         self._user_settings.camera_index = int(cam_idx)

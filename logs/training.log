@@ -1,0 +1,41 @@
+2026-12-04 01:26:21,487 [INFO] Skipping low-quality sample Alright/SESSION_0001__MVI_0095.npy (low_hand_frames=7)
+2026-12-04 01:26:21,566 [INFO] Skipping low-quality sample Hello/S01_20261127_202137_285315.npy (low_hand_frames=0)
+2026-12-04 01:26:21,600 [INFO] Skipping low-quality sample House/SESSION_0070__MVI_3516.npy (low_hand_frames=7)
+2026-12-04 01:26:21,762 [WARNING] [WARN] Sign 'Alright' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,762 [WARNING] [WARN] Sign 'Bank' has 22 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,762 [WARNING] [WARN] Sign 'Bye' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,762 [WARNING] [WARN] Sign 'City' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Court' has 23 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Good afternoon' has 22 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Good evening' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Good Morning' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Good night' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Ground' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'handsUp' has 10 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'he' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Hospital' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'House' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'How are you' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'I' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'India' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'it' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Library' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Location' has 22 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Market' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Office' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Park' has 22 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Pleased' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'Restaurant' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,765 [WARNING] [WARN] Sign 'School' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'she' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'Store or Shop' has 22 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'Street or Road' has 20 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'Temple' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'Thank you' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'they' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'Train Station' has 22 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'University' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'we' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'you' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:21,766 [WARNING] [WARN] Sign 'you (plural)' has 21 samples (< recommended 30); collect more for higher stability.
+2026-12-04 01:26:25,020 [INFO] Preparing unified features (train=4940, val=147, test=146, classes=38)...
